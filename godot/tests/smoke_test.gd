@@ -177,5 +177,37 @@ func _verify() -> void:
  if game.get("phase") != "builder_intro":
   _fail("Beat the Wolfpack did not initialize")
   return
+ var hunters: Array=game.get("btw_actors")
+ var spotlights: Array=game.get("btw_spotlights")
+ if hunters.size()!=7 or spotlights.size()!=7:
+  _fail("Full 3D Beat the Wolfpack seven-Hunter lineup is missing")
+  return
+ for hunter in hunters:
+  if hunter==null or hunter.get_child_count()<5:
+   _fail("A Hunter has no playable 3D character mesh")
+   return
+ game.set("btw_hunters",3)
+ game.call("_btw_intro")
+ await process_frame
+ if game.get("studio_camera_shot")!="btw_hunters" or spotlights[2].light_energy<2.0 or spotlights[3].light_energy>1.0:
+  _fail("Selected BTW Hunters or camera did not activate")
+  return
+ game.set("time_remaining",60.0)
+ game.set("btw_clock",75.0)
+ game.call("_btw_duel")
+ await process_frame
+ var player_clock: Label3D=game.get("btw_clock_display")
+ var hunters_clock: Label3D=game.get("btw_hunter_clock_display")
+ if game.get("studio_camera_shot")!="btw_duel" or player_clock==null or hunters_clock==null:
+  _fail("3D BTW question camera or twin clocks missing")
+  return
+ if not player_clock.text.contains("01:00") or not hunters_clock.text.contains("01:15"):
+  _fail("3D BTW player/Hunter clocks do not display independent times")
+  return
+ game.call("_tick")
+ if not player_clock.text.contains("00:59"):
+  _fail("3D BTW player's live clock is not ticking")
+  return
+ game.get("countdown").stop()
  print("GODOT SMOKE TEST PASS: script, broadcast HUD, 3D studio, Hunter entrance, chase table and BTW")
  quit(0)
