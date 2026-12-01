@@ -96,6 +96,14 @@ var entrance_banner: Label3D
 var warning_light: OmniLight3D
 var show_camera: Camera3D
 var board_marks: Array[Label3D] = []
+var hunt_board_cells: Array[MeshInstance3D] = []
+var btw_actors: Array[Node3D] = []
+var btw_spotlights: Array[OmniLight3D] = []
+var btw_clock_display: Label3D
+var btw_hunter_clock_display: Label3D
+var btw_selection_banner: Label3D
+var btw_player_actor: Node3D
+var studio_camera_shot := "wide"
 var host_avatar: Node3D
 var bridge_lights: Array[MeshInstance3D] = []
 var hunter_tron: Node3D
@@ -414,6 +422,13 @@ func _animate_stage_lights(delta: float) -> void:
 
 func _rebuild_studio() -> void:
  board_marks.clear()
+ hunt_board_cells.clear()
+ btw_actors.clear()
+ btw_spotlights.clear()
+ btw_clock_display=null
+ btw_hunter_clock_display=null
+ btw_selection_banner=null
+ btw_player_actor=null
  bridge_lights.clear()
  tron_frames.clear()
  tron_side_lights.clear()
@@ -648,7 +663,8 @@ func _build_hunt_table() -> void:
   _box(tilt_table,Vector3(0.115,0.19,7.56),Vector3(x,0.24,0),ORANGE,true)
  for i in range(7):
   var row_z:float=-3.05+float(i)*1.02
-  _box(tilt_table,Vector3(4.04,0.045,0.86),Vector3(0,0.22,row_z),RED if i%2==0 else Color("#893728"),true)
+  var cell:=_box(tilt_table,Vector3(4.04,0.045,0.86),Vector3(0,0.22,row_z),RED if i%2==0 else Color("#893728"),true)
+  hunt_board_cells.append(cell)
   var marker:=_text(tilt_table,str(i+1),Vector3(-1.65,0.40,row_z),42,0.004,WHITE)
   board_marks.append(marker)
  # Chase-style four contestant stations, visible behind the table's low end.
@@ -672,25 +688,91 @@ func _build_hunt_table() -> void:
  # The table has one readable prize fascia; the host has a separate backdrop.
  # Do not add a second field of LEDs across the rear of the set.
 
+func _update_btw_stations() -> void:
+ if mode!="btw":
+  return
+ var selection_active:bool=phase in ["btw_intro","btw_duel"]
+ for i in range(btw_actors.size()):
+  var selected:bool=selection_active and i<btw_hunters
+  var actor:Node3D=btw_actors[i]
+  if is_instance_valid(actor):
+   actor.scale=Vector3.ONE if selected else Vector3(0.94,0.94,0.94)
+  if i<btw_spotlights.size() and is_instance_valid(btw_spotlights[i]):
+   btw_spotlights[i].light_energy=3.3 if selected else 0.12
+ if btw_selection_banner!=null and is_instance_valid(btw_selection_banner):
+  btw_selection_banner.text=("FACE %d HUNTERS"%btw_hunters) if selection_active else "BEAT THE WOLFPACK"
+
+func _set_studio_camera(shot: String) -> void:
+ if camera==null:
+  return
+ studio_camera_shot=shot
+ var pos:=Vector3(0,7.0,15.0)
+ var target:=Vector3(0,1.8,-2.1)
+ match shot:
+  "hunt_table":
+   pos=Vector3(3.5,5.5,11.6)
+   target=Vector3(0,1.6,-0.35)
+  "hunt_host":
+   pos=Vector3(-3.8,3.6,8.5)
+   target=Vector3(-5.5,1.9,-3.4)
+  "btw_wide":
+   pos=Vector3(0,6.1,15.2)
+   target=Vector3(0,2.0,-2.5)
+  "btw_hunters":
+   pos=Vector3(4.2,4.4,9.1)
+   target=Vector3(0,2.3,-3.5)
+  "btw_duel":
+   pos=Vector3(1.7,5.4,12.1)
+   target=Vector3(0,1.95,-1.6)
+ camera.position=pos
+ camera.look_at(target)
+
 func _seat(position: Vector3) -> void:
  _box(studio,Vector3(0.95,0.23,0.92),position+Vector3(0,0.68,0),DARK)
  _box(studio,Vector3(0.95,1.1,0.17),position+Vector3(0,1.14,-0.4),BLUE)
  _box(studio,Vector3(0.13,0.65,0.13),position+Vector3(0,0.27,0),Color("#889099"))
 
 func _build_btw_stage() -> void:
- # A genuinely separate theatre stage: seven Hunter stations in an arc.
+ # Seven real 3D Hunter avatars, each at their own backlit rostrum.
+ # The selected number of opponents activates left-to-right during play.
+ _box(studio,Vector3(22.2,0.33,5.0),Vector3(0,0.02,-3.4),Color("#231a27"))
+ _box(studio,Vector3(22.3,0.13,0.16),Vector3(0,0.2,-0.93),ORANGE,true)
  for i in range(7):
-  var x := (float(i)-3.0)*2.55
-  var z: float = -3.2 + absf(float(i)-3.0)*0.34
-  _box(studio,Vector3(2.3,1.2,1.5),Vector3(x,1.15,z),DARK)
-  _box(studio,Vector3(2.45,0.13,1.6),Vector3(x,1.83,z),ORANGE,true)
-  _text(studio,HUNTERS[i].to_upper(),Vector3(x,1.12,z+0.82),31,0.004,WHITE)
- _box(studio,Vector3(4.5,0.95,2),Vector3(0,1.0,3.4),BLUE)
- _box(studio,Vector3(4.7,0.15,2.1),Vector3(0,1.55,3.4),ORANGE,true)
- table_prize=_text(studio,"PRIZE $0",Vector3(0,1.03,4.47),65,0.006,WHITE)
- _box(studio,Vector3(8.5,1.7,0.2),Vector3(0,3.2,-7.3),DARK)
- prize_label=_text(studio,"PRIZE $0",Vector3(0,3.2,-7.12),70,0.007,WHITE)
- stage_clock=_text(studio,"01:00",Vector3(-6,3.0,3.5),95,0.009,WHITE)
+  var x:float=(float(i)-3.0)*2.75
+  var z:float=-3.35+absf(float(i)-3.0)*0.25
+  _box(studio,Vector3(2.45,1.22,1.45),Vector3(x,0.67,z),DARK)
+  _box(studio,Vector3(2.55,0.14,1.55),Vector3(x,1.35,z),Color("#3b3046"),true)
+  _box(studio,Vector3(2.25,0.7,0.13),Vector3(x,0.68,z+0.8),Color("#271c29"))
+  _text(studio,HUNTERS[i].to_upper(),Vector3(x,0.78,z+0.92),30,0.004,WHITE)
+  var hunter:Node3D=_featured_hunter(HUNTERS[i])
+  hunter.position=Vector3(x,1.39,z)
+  hunter.rotation.y=0.0
+  hunter.name="BTW_Hunter_%d"%i
+  btw_actors.append(hunter)
+  var spot:=OmniLight3D.new()
+  spot.position=Vector3(x,4.2,z+0.5)
+  spot.light_color=RED if i%2==0 else ORANGE
+  spot.light_energy=0.1
+  spot.omni_range=4.0
+  studio.add_child(spot)
+  btw_spotlights.append(spot)
+ # Opposing player station and two independently updating LED clocks.
+ _box(studio,Vector3(5.2,0.95,2.15),Vector3(0,0.58,4.15),BLUE)
+ _box(studio,Vector3(5.35,0.14,2.23),Vector3(0,1.12,4.15),ORANGE,true)
+ btw_player_actor=_featured_contestant(0)
+ btw_player_actor.position=Vector3(0,1.24,4.4)
+ btw_player_actor.visible=true
+ table_prize=_text(studio,"PRIZE $0",Vector3(0,0.75,5.31),59,0.006,WHITE)
+ _box(studio,Vector3(12.2,2.1,0.3),Vector3(0,4.8,-8.05),DARK)
+ _box(studio,Vector3(12.3,0.1,0.36),Vector3(0,5.88,-8.05),RED,true)
+ btw_selection_banner=_text(studio,"BEAT THE WOLFPACK",Vector3(0,5.22,-7.79),62,0.006,WHITE)
+ prize_label=_text(studio,"PRIZE $0",Vector3(0,4.30,-7.77),56,0.0057,WHITE)
+ _box(studio,Vector3(5.0,1.25,0.24),Vector3(-6.0,2.15,4.9),DARK)
+ _box(studio,Vector3(5.0,1.25,0.24),Vector3(6.0,2.15,4.9),DARK)
+ btw_clock_display=_text(studio,"PLAYER 01:00",Vector3(-6.0,2.17,5.08),67,0.0065,WHITE)
+ btw_hunter_clock_display=_text(studio,"HUNTERS 01:15",Vector3(6.0,2.17,5.08),67,0.0065,WHITE)
+ stage_clock=btw_clock_display
+ _update_btw_stations()
 
 func _setup_ui() -> void:
  ui=CanvasLayer.new()
@@ -928,6 +1010,12 @@ func _clock_string(seconds: int) -> String:
  return "%02d:%02d" % [maxi(0,seconds)/60,maxi(0,seconds)%60]
 
 func _update_head_to_head_board() -> void:
+ for i in range(hunt_board_cells.size()):
+  var cell:MeshInstance3D=hunt_board_cells[i]
+  if is_instance_valid(cell):
+   var index:int=i+1
+   var active_color:Color=ORANGE if player_steps==index else RED if hunter_steps==index else Color("#421e2b")
+   cell.material_override=_mat(active_color,true)
  for i in range(board_marks.size()):
   var row:=board_marks[i]
   if is_instance_valid(row):
@@ -950,7 +1038,9 @@ func _update_3d_screens() -> void:
  if table_prize != null and is_instance_valid(table_prize):
   table_prize.text=("TEAM PRIZE   $" if mode=="hunt" else "PRIZE   $")+_money(team_money)
  if stage_clock != null and is_instance_valid(stage_clock):
-  stage_clock.text=_clock_string(ceili(time_remaining))
+  stage_clock.text=("PLAYER "+_clock_string(ceili(time_remaining))) if mode=="btw" else _clock_string(ceili(time_remaining))
+ if btw_hunter_clock_display != null and is_instance_valid(btw_hunter_clock_display) and mode=="btw":
+  btw_hunter_clock_display.text="HUNTERS "+_clock_string(ceili(btw_clock))
 
 func _main_menu() -> void:
  raven_defeated_celebration=false
@@ -1093,8 +1183,7 @@ func _start_show(chosen_mode: String) -> void:
  double_or_nothing=false
  message=SLOGANS.opening if mode=="hunt" else SLOGANS.btw
  _rebuild_studio()
- camera.position=Vector3(0,7.0,15.0)
- camera.look_at(Vector3(0,1.8,-2.1))
+ _set_studio_camera("hunt_table" if mode=="hunt" else "btw_wide")
  _builder_intro()
 
 func _builder_intro() -> void:
@@ -1126,6 +1215,7 @@ func _question_screen() -> void:
  _clear_ui()
  _update_3d_screens()
  _scoreboard()
+ _set_studio_camera("hunt_table" if mode=="hunt" else "btw_wide")
  active_question=_question()
  _show_broadcast_question(active_question,func(choice: int) -> void: _respond(choice))
 
@@ -1300,6 +1390,7 @@ func _head_to_head() -> void:
 
 func _h2h_question() -> void:
  _update_head_to_head_board()
+ _set_studio_camera("hunt_table")
  for child in content.get_children():
   content.remove_child(child)
   child.queue_free()
@@ -1411,6 +1502,8 @@ func _final_raven() -> void:
 
 func _btw_selection() -> void:
  phase="btw_selection"
+ _set_studio_camera("btw_wide")
+ _update_btw_stations()
  _clear_ui()
  message=SLOGANS.btw
  _heading("BEAT THE WOLFPACK")
@@ -1420,11 +1513,14 @@ func _btw_selection() -> void:
   _button("FACE %d HUNTERS — $%s" % [n,_money(team_money*n)],func() -> void:
    btw_hunters=count
    team_money*=count
+   _update_btw_stations()
    _btw_intro()
   )
 
 func _btw_intro() -> void:
  phase="btw_intro"
+ _set_studio_camera("btw_hunters")
+ _update_btw_stations()
  _clear_ui()
  _heading("THE PACK IS COMING")
  _label("Introducing "+str(btw_hunters)+" Hunters")
@@ -1440,6 +1536,8 @@ func _btw_intro() -> void:
 
 func _btw_duel() -> void:
  phase="btw_duel"
+ _set_studio_camera("btw_duel")
+ _update_btw_stations()
  countdown.start()
  _clear_ui()
  _heading("WOLFPACK CLOCK BATTLE")
@@ -1450,11 +1548,13 @@ func _btw_duel() -> void:
    _reveal_answer(selected,selected==int(active_question[2]))
    if selected==int(active_question[2]):
     btw_clock=maxf(0.0,btw_clock-5.0)
+    _update_3d_screens()
     if btw_clock<=0:
      _show_result(true)
      return
    else:
     time_remaining=maxf(0.0,time_remaining-4.0)
+    _update_3d_screens()
    if time_remaining<=0:
     _show_result(false)
    else:
