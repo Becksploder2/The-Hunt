@@ -213,6 +213,10 @@ var raven_defeated_celebration := false
 var answer_cues: Node
 var music_director: Node
 var music_importer: Control
+var entrance_video_overlay: Control
+var entrance_video_player: VideoStreamPlayer
+var video_import_dialog: FileDialog
+var intro_video_hunter := ""
 var countdown: Timer
 var message := ""
 var rng := RandomNumberGenerator.new()
@@ -234,6 +238,7 @@ func _ready() -> void:
  ui.add_child(music_importer)
  music_importer.entrance_theme_changed.connect(_on_theme_changed)
  music_importer.music_volume_changed.connect(_on_music_volume_changed)
+ _setup_entrance_video()
  countdown = Timer.new()
  countdown.wait_time = 1.0
  countdown.timeout.connect(_tick)
@@ -1299,6 +1304,7 @@ func _update_3d_screens() -> void:
   btw_hunter_clock_display.text="HUNTERS "+_clock_string(ceili(btw_clock))
 
 func _main_menu() -> void:
+ _stop_entrance_video()
  raven_defeated_celebration=false
  if victory_confetti!=null and is_instance_valid(victory_confetti):
   victory_confetti.queue_free()
@@ -1315,8 +1321,119 @@ func _main_menu() -> void:
  _button("PLAY THE HUNT",func() -> void: _start_show("hunt"))
  _button("BEAT THE HUNTERS",func() -> void: _start_show("btw"))
  _button("IMPORT HUNTER ENTRANCE MUSIC",_show_importer)
+ _button("IMPORT HUNTER ENTRANCE VIDEO (.OGV)",_import_hunter_entrance_video)
  _button("EDIT CONTESTANTS",_edit_contestants)
  _button("QUIT",func() -> void: get_tree().quit())
+
+func _video_file_name(hunter: String) -> String:
+ return hunter.to_lower().replace(" ","_").replace("'","")+".ogv"
+
+func _setup_entrance_video() -> void:
+ # Godot 4 has native Ogg Theora (.ogv) playback. Custom media lives
+ # in user:// so desktop builds can import it without rebuilding the game.
+ entrance_video_overlay=Control.new()
+ entrance_video_overlay.name="HunterEntranceVideoOverlay"
+ entrance_video_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ entrance_video_overlay.visible=false
+ entrance_video_overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ ui.add_child(entrance_video_overlay)
+ var backdrop:=ColorRect.new()
+ backdrop.color=Color("#06060bee")
+ backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ backdrop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ entrance_video_overlay.add_child(backdrop)
+ entrance_video_player=VideoStreamPlayer.new()
+ entrance_video_player.name="HunterEntranceVideoPlayer"
+ entrance_video_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ entrance_video_player.offset_left=64
+ entrance_video_player.offset_top=24
+ entrance_video_player.offset_right=-64
+ entrance_video_player.offset_bottom=-82
+ entrance_video_player.expand=true
+ entrance_video_player.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ entrance_video_overlay.add_child(entrance_video_player)
+ entrance_video_player.finished.connect(_stop_entrance_video)
+ var skip:=Button.new()
+ skip.text="SKIP ENTRANCE VIDEO"
+ skip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ skip.position=Vector2(-265,-65)
+ skip.custom_minimum_size=Vector2(245,46)
+ skip.pressed.connect(_stop_entrance_video)
+ entrance_video_overlay.add_child(skip)
+
+func _stop_entrance_video() -> void:
+ if entrance_video_player!=null:
+  entrance_video_player.stop()
+ if entrance_video_overlay!=null:
+  entrance_video_overlay.visible=false
+
+func _play_hunter_entrance_video(hunter: String) -> bool:
+ _stop_entrance_video()
+ var user_path:="user://hunter_videos/"+_video_file_name(hunter)
+ if not FileAccess.file_exists(user_path):
+  return false
+ var stream:=VideoStreamTheora.new()
+ stream.file=ProjectSettings.globalize_path(user_path)
+ entrance_video_player.stream=stream
+ entrance_video_overlay.visible=true
+ entrance_video_player.play()
+ return true
+
+func _import_hunter_entrance_video() -> void:
+ var choice:=ConfirmationDialog.new()
+ choice.title="Assign Hunter Entrance Video"
+ choice.ok_button_text="SELECT .OGV VIDEO"
+ choice.dialog_text="Choose a Hunter. Import an original or licensed Ogg Theora (.ogv) video."
+ var picker:=OptionButton.new()
+ for hunter in HUNTERS:
+  picker.add_item(hunter)
+ choice.add_child(picker)
+ picker.position=Vector2(18,72)
+ picker.custom_minimum_size=Vector2(340,42)
+ choice.min_size=Vector2i(460,180)
+ ui.add_child(choice)
+ choice.confirmed.connect(func() -> void:
+  intro_video_hunter=HUNTERS[picker.selected]
+  _choose_video_file()
+ )
+ choice.popup_centered()
+ choice.close_requested.connect(func() -> void: choice.queue_free())
+
+func _choose_video_file() -> void:
+ if video_import_dialog!=null and is_instance_valid(video_import_dialog):
+  video_import_dialog.queue_free()
+ video_import_dialog=FileDialog.new()
+ video_import_dialog.title="Import .ogv Entrance Video for "+intro_video_hunter
+ video_import_dialog.access=FileDialog.ACCESS_FILESYSTEM
+ video_import_dialog.file_mode=FileDialog.FILE_MODE_OPEN_FILE
+ video_import_dialog.filters=PackedStringArray(["*.ogv ; Ogg Theora entrance video"])
+ ui.add_child(video_import_dialog)
+ video_import_dialog.file_selected.connect(_store_entrance_video)
+ video_import_dialog.popup_centered_ratio(0.8)
+
+func _store_entrance_video(path: String) -> void:
+ if path.get_extension().to_lower()!="ogv":
+  push_warning("Only Ogg Theora .ogv videos are supported by this Godot build.")
+  return
+ var source:=FileAccess.open(path,FileAccess.READ)
+ if source==null:
+  push_warning("Could not open Hunter entrance video.")
+  return
+ var size:int=source.get_length()
+ if size<=0 or size>150*1024*1024:
+  source.close()
+  push_warning("Entrance videos must be nonempty and no larger than 150 MB.")
+  return
+ var bytes:PackedByteArray=source.get_buffer(size)
+ source.close()
+ DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://hunter_videos"))
+ var target:=FileAccess.open("user://hunter_videos/"+_video_file_name(intro_video_hunter),FileAccess.WRITE)
+ if target==null:
+  push_warning("Could not save Hunter entrance video.")
+  return
+ target.store_buffer(bytes)
+ target.close()
+ message="Entrance video imported for "+intro_video_hunter
 
 func _show_importer() -> void:
  music_importer.visible=true
@@ -1422,6 +1539,7 @@ func _load_contestants() -> void:
    contestant_styles[i].merge(saved,true)
 
 func _start_show(chosen_mode: String) -> void:
+ _stop_entrance_video()
  raven_defeated_celebration=false
  if victory_confetti!=null and is_instance_valid(victory_confetti):
   victory_confetti.queue_free()
@@ -1608,6 +1726,7 @@ func _walk_out(hunter: String) -> void:
  camera.position=Vector3(5.8,4.8,-5.7) if mode=="hunt" else Vector3(9.0,3.4,1.2)
  camera.look_at(hunter_avatar.position+Vector3(0,1.9,0))
  music_director.play_entrance(hunter,mode)
+ _play_hunter_entrance_video(hunter)
  # The titantron handles the on-stage Hunter name: no floating label.
 
 func _process(delta: float) -> void:
@@ -1661,6 +1780,7 @@ func _hunter_sits_and_speaks() -> void:
  _show_dialogue(current_hunter,[str(LINES.get(current_hunter,"Ready to play?")),"Let's see whether you can outrun the pack."])
 
 func _show_offers() -> void:
+ _stop_entrance_video()
  countdown.stop()
  tron_active=true
  _set_studio_camera("hunt_table")
