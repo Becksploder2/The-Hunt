@@ -147,7 +147,7 @@ func _verify() -> void:
   if child.name=="JacketTorso" and child is MeshInstance3D and child.mesh is SphereMesh:
    smooth_body=true
  if model_braces or model_glasses<2 or not smooth_body:
-  _fail("Adult Professor must retain glasses but must not wear braces")
+  _fail("Adult Professor look: braces=%s, glasses=%d, rounded torso=%s" % [str(model_braces),model_glasses,str(smooth_body)])
   return
  adult_professor.queue_free()
  game.call("_set_hunter_presentation","The Professor",true)
