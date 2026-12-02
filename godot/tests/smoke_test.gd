@@ -44,6 +44,18 @@ func _verify() -> void:
  if game.get("stage_clock") == null or game.get("table_prize") == null:
   _fail("3D clock or table prize LED missing")
   return
+ # Verify a fresh game uses shuffled, nonrepeating regular Hunter draws.
+ game.call("_start_show", "hunt")
+ var picked:Dictionary={}
+ for i in range(6):
+  var selected:String=game.call("_draw_round_hunter")
+  if selected=="The Raven" or picked.has(selected):
+   _fail("Random Hunter bag repeated or selected final boss in regular rounds")
+   return
+  picked[selected]=true
+ if picked.size()!=6 or (game.get("available_round_hunters") as Array).size()!=0:
+  _fail("Hunter bag did not distribute all six ordinary Hunters")
+  return
  game.call("_start_show", "hunt")
  await process_frame
  var lair:Node=game.get("studio").get_node_or_null("RavensLairArchitecture")
@@ -148,6 +160,20 @@ func _verify() -> void:
   return
  if sloped.to_global(Vector3(0,0,-3.0)).y<=sloped.to_global(Vector3(0,0,3.0)).y:
   _fail("Hunter end of tilted table must be higher than contestant end")
+  return
+ var active_name:String=str(game.get("current_hunter"))
+ if active_name=="The Raven" or not (game.get("available_round_hunters") as Array).size()==5:
+  _fail("New contestant did not draw a random regular Hunter")
+  return
+ if str(game.get("tron_title").text)!=active_name.to_upper():
+  _fail("Hunter portrait and titantron are out of sync")
+  return
+ if str(game.get("last_intro_joke")).is_empty():
+  _fail("Arianna did not announce playful Hunter banter")
+  return
+ var intro_lines:Array=game.get("dialogue_queue")
+ if not intro_lines.has(game.get("last_intro_joke")):
+  _fail("Arianna's teasing introduction was not queued for delivery")
   return
  if game.get("phase") != "entrance" or game.get("hunter_avatar") == null:
   _fail("Hunter entrance did not initialize")
