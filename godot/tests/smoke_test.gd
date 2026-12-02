@@ -260,9 +260,26 @@ func _verify() -> void:
   if hunter==null or hunter.get_child_count()<5:
    _fail("A Hunter has no playable 3D character mesh")
    return
+ var seated_gallery:Node=game.get("studio").get_node_or_null("SeatedHunterGallery")
+ if seated_gallery==null:
+  _fail("Beat the Hunters seated gallery architecture missing")
+  return
+ var gallery_stations:int=0
+ for child in seated_gallery.get_children():
+  if child.name.begins_with("HunterStation_"):
+   gallery_stations+=1
+ if gallery_stations!=7:
+  _fail("Expected exactly seven individual Hunter desks and chairs")
+  return
  for i in range(hunters.size()):
-  if hunters[i].name!=str(new_lineup[i]).replace(" ",""):
-   _fail("Beat the Hunters randomized podium avatar does not match selected lineup")
+  if hunters[i].name!="BTW_Hunter_%d"%i:
+   _fail("Beat the Hunters randomized avatar station name is inconsistent")
+   return
+  if hunters[i].get_node_or_null("Head")==null or not hunters[i].get_node("Head").mesh is SphereMesh:
+   _fail("The seated Hunter is missing a smooth 3D character head")
+   return
+  if absf(hunters[i].scale.y-0.72)>0.08:
+   _fail("Hunter must use seated proportions rather than standing behind the desk")
    return
  game.set("btw_hunters",3)
  game.call("_btw_intro")
