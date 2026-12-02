@@ -1523,52 +1523,111 @@ func _raven_offer() -> void:
 
 func _final_team() -> void:
  phase="final_team"
- final_score=surviving
+ final_score=0
+ final_target=0
  raven_score=0
- time_remaining=120
+ time_remaining=120.0
  message=SLOGANS.final
  _clear_ui()
+ _set_studio_camera("hunt_table")
  _heading("FACE THE RAVEN — TEAM ROUND")
- _scoreboard()
- _label("Head start: "+str(surviving))
+ _label("Two minutes. Every correct answer adds a step.")
+ _label("Survivors' head start: "+str(maxi(1,surviving)))
  countdown.start()
  _final_question()
 
 func _final_question() -> void:
- if phase!="final_team" and phase!="final_raven":
+ if phase!="final_team":
   return
  _clear_ui()
- _heading("FACE THE RAVEN — "+("TEAM" if phase=="final_team" else "THE RAVEN"))
- _label("Team: %d  ·  Raven: %d" % [final_score,raven_score])
+ _set_studio_camera("hunt_table")
+ _heading("FACE THE RAVEN — TEAM TARGET")
+ _label("CORRECT %d  +  HEAD START %d  =  TARGET %d" % [final_score,maxi(1,surviving),final_score+maxi(1,surviving)])
  _scoreboard()
  active_question=_question()
  _show_broadcast_question(active_question,func(selected: int) -> void:
-   _reveal_answer(selected,selected==int(active_question[2]))
-   if phase=="final_team":
-    if selected==int(active_question[2]):
-     final_score+=1
-   else:
-    if selected==int(active_question[2]):
-     raven_score+=1
-    if raven_score>=final_score:
-     _show_result(false)
-     return
-   _final_question()
- )
-
-func _final_raven() -> void:
- phase="final_raven"
- countdown.stop()
- time_remaining=120
- music_director.play_entrance("The Raven","hunt")
- _clear_ui()
- message=SLOGANS.final
- _heading("THE RAVEN IS CHASING")
- _label("Raven needs %d points." % [maxi(1,final_score-raven_score)])
- _button("START RAVEN CLOCK",func() -> void:
-  countdown.start()
+  if phase!="final_team":
+   return
+  var good:bool=selected==int(active_question[2])
+  _reveal_answer(selected,good)
+  if good:
+   final_score+=1
   _final_question()
  )
+
+func _end_team_final() -> void:
+ if phase!="final_team":
+  return
+ countdown.stop()
+ final_target=final_score+maxi(1,surviving)
+ phase="final_break"
+ _clear_ui()
+ _heading("TEAM TARGET: "+str(final_target))
+ _label("%d right answers + %d surviving contestant(s) head start." % [final_score,maxi(1,surviving)])
+ _label("The Raven gets 2 minutes. Each miss gives the team a pushback.")
+ _button("BEGIN THE RAVEN'S CHASE",_final_raven)
+
+func _final_raven() -> void:
+ countdown.stop()
+ phase="final_raven"
+ time_remaining=120.0
+ raven_score=0
+ raven_ai_seconds=0
+ music_director.play_entrance("The Raven","hunt")
+ _clear_ui()
+ _set_studio_camera("hunt_table")
+ message=SLOGANS.final
+ _heading("THE RAVEN IS CHASING")
+ _label("TARGET %d STEPS • TWO MINUTES" % final_target)
+ _button("START RAVEN CLOCK",func() -> void:
+  countdown.start()
+  _raven_question_screen()
+ )
+
+func _raven_question_screen() -> void:
+ if phase!="final_raven":
+  return
+ _clear_ui()
+ _heading("THE RAVEN IS ANSWERING")
+ _label("TARGET %d  •  RAVEN %d  •  TIME %s" % [final_target,raven_score,_clock_string(ceili(time_remaining))])
+ active_question=_question()
+ _label(str(active_question[0]),true)
+ _label("The Raven is thinking...")
+
+func _raven_ai_answer() -> void:
+ if phase!="final_raven":
+  return
+ var correct:bool=rng.randf()<raven_accuracy
+ answer_cues.play_answer(correct)
+ if correct:
+  raven_score+=1
+  if raven_score>=final_target:
+   _show_result(false)
+   return
+  _raven_question_screen()
+ else:
+  countdown.stop()
+  phase="final_pushback"
+  _clear_ui()
+  _heading("THE RAVEN MISSED — PUSHBACK!")
+  _label("Raven %d / Target %d • Clock frozen at %s" % [raven_score,final_target,_clock_string(ceili(time_remaining))])
+  active_question=_question()
+  _show_broadcast_question(active_question,func(choice: int) -> void: _resolve_pushback(choice))
+
+func _resolve_pushback(choice: int) -> void:
+ if phase!="final_pushback":
+  return
+ var correct:bool=choice==int(active_question[2])
+ _reveal_answer(choice,correct)
+ if correct:
+  if raven_score>0:
+   raven_score-=1
+  else:
+   final_target+=1
+ phase="final_raven"
+ raven_ai_seconds=0
+ countdown.start()
+ _raven_question_screen()
 
 func _btw_selection() -> void:
  phase="btw_selection"
