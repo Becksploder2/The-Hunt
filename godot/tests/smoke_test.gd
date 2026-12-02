@@ -231,6 +231,13 @@ func _verify() -> void:
  if game.get("studio").get_node_or_null("RavensLairArchitecture")!=null:
   _fail("Raven's Lair architecture leaked into Beat the Hunters")
   return
+ var new_lineup:Array=game.get("btw_lineup")
+ var all_hunters:Dictionary={}
+ for named in new_lineup:
+  all_hunters[str(named)]=true
+ if new_lineup.size()!=7 or all_hunters.size()!=7:
+  _fail("Beat the Hunters must shuffle every Hunter into a unique gallery spot")
+  return
  var hunters: Array=game.get("btw_actors")
  var spotlights: Array=game.get("btw_spotlights")
  if hunters.size()!=7 or spotlights.size()!=7:
@@ -239,6 +246,10 @@ func _verify() -> void:
  for hunter in hunters:
   if hunter==null or hunter.get_child_count()<5:
    _fail("A Hunter has no playable 3D character mesh")
+   return
+ for i in range(hunters.size()):
+  if hunters[i].name!=str(new_lineup[i]).replace(" ",""):
+   _fail("Beat the Hunters randomized podium avatar does not match selected lineup")
    return
  game.set("btw_hunters",3)
  game.call("_btw_intro")
