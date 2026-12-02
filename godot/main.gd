@@ -613,6 +613,44 @@ func _build_wolfpack_coliseum_architecture() -> void:
   for side in [-1.0,1.0]:
    _box(root,Vector3(0.18,0.07,0.74),Vector3(side*2.9,0.045,z),RED if i%2==0 else amber,true)
 
+func _build_studio_production_details() -> void:
+ # Scenic polish and practical light fixtures, outside gameplay collisions.
+ var details:=Node3D.new()
+ details.name="StudioProductionDetails"
+ studio.add_child(details)
+ var edge:Color=Color("#ffaf56") if mode=="btw" else Color("#bf3944")
+ var charcoal:=Color("#25212c")
+ # Floating truss, ceiling beams and color-coded broadcast lamps.
+ for z in [-11.8,-8.0,-4.4,0.0,4.6]:
+  _box(details,Vector3(29.0,0.19,0.21),Vector3(0,7.8,z),charcoal)
+  for side in [-1.0,1.0]:
+   _box(details,Vector3(0.2,0.2,0.9),Vector3(side*13.8,7.75,z),edge,true)
+ for side in [-1.0,1.0]:
+  for i in range(9):
+   var z:float=-10.2+float(i)*2.15
+   _box(details,Vector3(0.30,0.14,1.16),Vector3(side*15.2,0.10,z),edge if i%2==0 else RED,true)
+   # Side audience seating, outside the 3D camera/gameplay centre lane.
+   for rank in range(3):
+    var row_z:float=-6.5+float(i)*1.32
+    if i<7:
+     _box(details,Vector3(1.1,0.34,0.76),Vector3(side*(15.1+float(rank)*0.32),0.35+float(rank)*0.38,row_z),charcoal)
+ # Array of floor seams catches studio lights without covering the play zones.
+ for i in range(9):
+  var z:float=-11.0+float(i)*2.45
+  for side in [-1.0,1.0]:
+   _box(details,Vector3(2.1,0.035,0.045),Vector3(side*10.1,0.015,z),edge,true)
+
+func _build_hunter_entrance_graphics() -> void:
+ # Procedural animated titantron accents continue to work without videos.
+ var graphics:=Node3D.new()
+ graphics.name="HunterEntranceMotionGraphics"
+ studio.add_child(graphics)
+ for side in [-1.0,1.0]:
+  for i in range(5):
+   var slash:=_box(graphics,Vector3(0.21,0.72,0.10),Vector3(side*(5.2+float(i)*0.87),5.95-float(i)*0.21,-13.95),RED if i%2==0 else ORANGE,true)
+   slash.rotation_degrees.z=side*27.0
+   marquee_tiles.append(slash)
+
 func _rebuild_studio() -> void:
  board_marks.clear()
  hunt_board_cells.clear()
@@ -642,9 +680,11 @@ func _rebuild_studio() -> void:
   _build_ravens_lair_architecture()
  else:
   _build_wolfpack_coliseum_architecture()
+ _build_studio_production_details()
  _build_uk_side_led_banks()
  if mode=="hunt":
   _build_lair_bridge()
+  _build_hunter_entrance_graphics()
   _build_hunter_titantron()
   _build_host_rear_screen()
  else:
