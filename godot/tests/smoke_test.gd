@@ -138,13 +138,15 @@ func _verify() -> void:
  var adult_professor:Node3D=game.call("_featured_hunter","The Professor")
  var model_braces:bool=false
  var model_glasses:int=0
+ var smooth_body:bool=false
  for child in adult_professor.get_children():
-  if child is MeshInstance3D:
-   if absf(child.position.y-1.99)<0.005 and absf(child.position.z-0.25)<0.005:
-    model_braces=true
-   if absf(child.position.y-2.22)<0.005 and child.position.z>0.20:
-    model_glasses+=1
- if model_braces or model_glasses<2:
+  if child.name=="BracesSmile" or child.name=="Bracket":
+   model_braces=true
+  if child.name=="GlassesFrame":
+   model_glasses+=1
+  if child.name=="JacketTorso" and child is MeshInstance3D and child.mesh is SphereMesh:
+   smooth_body=true
+ if model_braces or model_glasses<2 or not smooth_body:
   _fail("Adult Professor must retain glasses but must not wear braces")
   return
  adult_professor.queue_free()
@@ -218,6 +220,17 @@ func _verify() -> void:
  await process_frame
  if bool(game.get("raven_defeated_celebration")):
   _fail("Raven celebration stayed active after returning to menu")
+  return
+ # Every broadcast avatar must now have a smooth mesh head and torso.
+ var host_actor:Node3D=game.get("host_avatar")
+ if host_actor==null or host_actor.get_node_or_null("Head")==null:
+  _fail("Arianna's smooth 3D head is missing")
+  return
+ if not (host_actor.get_node("Head") as MeshInstance3D).mesh is SphereMesh:
+  _fail("Arianna still has a blocky placeholder head")
+  return
+ if host_actor.get_node_or_null("HairCrown")==null or host_actor.get_node_or_null("GlassesFrame")==null:
+  _fail("Arianna's red hairstyle or glasses were not modeled")
   return
  game.call("_start_show", "btw")
  await process_frame
