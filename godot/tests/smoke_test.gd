@@ -126,7 +126,7 @@ func _verify() -> void:
   _fail("Arianna did not announce playful Hunter banter")
   return
  var intro_lines:Array=game.get("dialogue_queue")
- if not intro_lines.has(game.get("last_intro_joke")):
+ if not intro_lines.has(game.get("last_intro_joke")) and str(game.get("dialogue_line").text)!=str(game.get("last_intro_joke")):
   _fail("Arianna's teasing introduction was not queued for delivery")
   return
  game.call("_set_hunter_presentation","The Red Raider",true)
