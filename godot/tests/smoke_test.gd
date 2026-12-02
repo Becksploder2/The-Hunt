@@ -142,7 +142,7 @@ func _verify() -> void:
  for child in adult_professor.get_children():
   if child.name=="BracesSmile" or child.name=="Bracket":
    model_braces=true
-  if str(child.name).begins_with("GlassesFrame"):
+  if child is MeshInstance3D and child.mesh is TorusMesh:
    model_glasses+=1
   if child.name=="JacketTorso" and child is MeshInstance3D and child.mesh is SphereMesh:
    smooth_body=true
