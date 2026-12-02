@@ -922,6 +922,11 @@ func _unhandled_input(event: InputEvent) -> void:
   get_viewport().set_input_as_handled()
 
 func _show_broadcast_question(question: Array, callback: Callable) -> void:
+ for key in ["CashBuilderPass","FinalTeamPass","ClockBattlePass"]:
+  var previous:Node=question_column.get_node_or_null(key)
+  if previous!=null:
+   question_column.remove_child(previous)
+   previous.queue_free()
  dialogue_active=false
  dialogue_panel.visible=false
  panel.visible=false
@@ -948,6 +953,14 @@ func _show_broadcast_question(question: Array, callback: Callable) -> void:
   button.pressed.connect(func() -> void: callback.call(choice))
   answer_grid.add_child(button)
   question_buttons.append(button)
+
+func _add_question_pass(button_name: String, action: Callable) -> void:
+ var pass_button:=Button.new()
+ pass_button.name=button_name
+ pass_button.text="PASS"
+ pass_button.custom_minimum_size=Vector2(250,42)
+ pass_button.pressed.connect(action)
+ question_column.add_child(pass_button)
 
 func _reveal_answer(choice: int, correct: bool) -> void:
  if answer_cues != null:
@@ -1232,16 +1245,7 @@ func _question_screen() -> void:
  active_question=_question()
  _show_broadcast_question(active_question,func(choice: int) -> void: _respond(choice))
  if mode=="hunt":
-  var previous_pass:=question_column.get_node_or_null("CashBuilderPass")
-  if previous_pass!=null:
-   previous_pass.queue_free()
-   question_column.remove_child(previous_pass)
-  var pass_button:=Button.new()
-  pass_button.name="CashBuilderPass"
-  pass_button.text="PASS"
-  pass_button.custom_minimum_size=Vector2(250,42)
-  pass_button.pressed.connect(func() -> void: _respond(-1))
-  question_column.add_child(pass_button)
+  _add_question_pass("CashBuilderPass",func() -> void: _respond(-1))
 func _respond(choice: int) -> void:
  if phase!="builder":
   return
@@ -1545,15 +1549,18 @@ func _final_question() -> void:
  _label("CORRECT %d  +  HEAD START %d  =  TARGET %d" % [final_score,maxi(1,surviving),final_score+maxi(1,surviving)])
  _scoreboard()
  active_question=_question()
- _show_broadcast_question(active_question,func(selected: int) -> void:
-  if phase!="final_team":
-   return
-  var good:bool=selected==int(active_question[2])
+ _show_broadcast_question(active_question,func(selected: int) -> void: _answer_final_team(selected))
+ _add_question_pass("FinalTeamPass",func() -> void: _answer_final_team(-1))
+
+func _answer_final_team(selected: int) -> void:
+ if phase!="final_team":
+  return
+ var good:bool=selected>=0 and selected==int(active_question[2])
+ if selected>=0:
   _reveal_answer(selected,good)
-  if good:
-   final_score+=1
-  _final_question()
- )
+ if good:
+  final_score+=1
+ _final_question()
 
 func _end_team_final() -> void:
  if phase!="final_team":
@@ -1692,6 +1699,7 @@ func _btw_battle_question() -> void:
  active_question=_question()
  if btw_turn=="player":
   _show_broadcast_question(active_question,func(selected: int) -> void: _btw_player_answer(selected))
+  _add_question_pass("ClockBattlePass",func() -> void: _btw_player_answer(-1))
  else:
   _label("HUNTERS' TURN  •  %d HUNTERS ACTIVE" % btw_hunters,true)
   _label("QUESTION: "+str(active_question[0]),true)
@@ -1700,8 +1708,9 @@ func _btw_battle_question() -> void:
 func _btw_player_answer(choice: int) -> void:
  if phase!="btw_duel" or btw_turn!="player":
   return
- var correct:bool=choice==int(active_question[2])
- _reveal_answer(choice,correct)
+ var correct:bool=choice>=0 and choice==int(active_question[2])
+ if choice>=0:
+  _reveal_answer(choice,correct)
  if correct:
   btw_turn="hunter"
   btw_ai_seconds=0
