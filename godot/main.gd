@@ -15,6 +15,44 @@ const LINES = {
  "The Girl Genius":"Player two has entered the game.",
  "The Raven":"Welcome to the Wolfpack."
 }
+# Original, playful Arianna introductions; no borrowed TV scripts.
+const ARIANNA_HUNTER_BANTER = {
+ "The Professor":[
+  "This next Hunter knows everything. Except, apparently, when to stop correcting people.",
+  "She calls herself The Professor. Her students call her the reason they need a holiday.",
+  "She has more facts in her head than the rest of us have excuses. Unfortunately, she shares all of them."
+ ],
+ "The Red Raider":[
+  "They say she never backs down from a challenge. I asked her to try being quiet. No luck.",
+  "Here comes The Red Raider. The only person who treats a quiz like an away game.",
+  "She brings plenty of attitude to the studio. Now we just need a few correct answers."
+ ],
+ "El Jefe":[
+  "He insists he's the boss. Nobody's been brave enough to show him the job description.",
+  "El Jefe has entered the building. The ego arrived about twenty minutes ago.",
+  "He calls the shots, allegedly. The questions might have other ideas."
+ ],
+ "The Jet":[
+  "He says he's the fastest mind in the room. He also finished the warm-up before we started it.",
+  "Our next Hunter moves at the speed of light. His jokes, sadly, take the scenic route.",
+  "Here comes The Jet. Good luck keeping up with him—or getting him to slow down and listen."
+ ],
+ "The Warden":[
+  "She runs a very strict operation. Even the studio clock asked permission to tick.",
+  "The Warden is here. I hope everyone's revised; she doesn't accept late homework or excuses.",
+  "She's all about rules and discipline. A pity nobody told her this is supposed to be fun."
+ ],
+ "The Girl Genius":[
+  "She can solve almost anything. Getting her away from her games is another matter.",
+  "The Girl Genius is here. She says this should be easy mode. We shall see about that.",
+  "She's clever, confident, and convinced she's the main character. Let's test that theory."
+ ]
+}
+const ARIANNA_RAVEN_BANTER = [
+ "And now, the one who thinks he owns the entire studio. To be fair, he may have the keys.",
+ "It's The Raven. He asked for dramatic lighting. We gave him a desk lamp and a challenge.",
+ "The Wolfpack's final boss has arrived. Try not to encourage the entrance music."
+]
 const QUESTIONS = [
  ["What is the capital of Canada?", ["Ottawa", "Toronto", "Vancouver", "Montreal"], 0],
  ["Which planet is called the Red Planet?", ["Jupiter", "Mars", "Mercury", "Venus"], 1],
@@ -81,6 +119,9 @@ var perfect_rounds := 0
 var offered_money := 0
 var perfect_bonus := 0
 var current_hunter := "The Professor"
+var available_round_hunters: Array[String] = []
+var used_intro_banter: Dictionary = {}
+var last_intro_joke := ""
 var player_steps := 2
 var hunter_steps := 0
 var final_score := 0
@@ -1281,6 +1322,9 @@ func _start_show(chosen_mode: String) -> void:
  perfect_rounds=0
  round_results.clear()
  double_or_nothing=false
+ available_round_hunters.clear()
+ used_intro_banter.clear()
+ last_intro_joke=""
  message=SLOGANS.opening if mode=="hunt" else SLOGANS.btw
  _rebuild_studio()
  _set_studio_camera("hunt_table" if mode=="hunt" else "btw_wide")
@@ -1386,19 +1430,46 @@ func _end_builder() -> void:
   _btw_selection()
  else:
   _begin_hunter_intro()
+func _draw_round_hunter() -> String:
+ # Random no-repeat draws per show. The Raven is the final boss, not a regular opponent.
+ if available_round_hunters.is_empty():
+  for i in range(HUNTERS.size()-1):
+   available_round_hunters.append(HUNTERS[i])
+  for i in range(available_round_hunters.size()-1,0,-1):
+   var j:int=rng.randi_range(0,i)
+   var temp:String=available_round_hunters[i]
+   available_round_hunters[i]=available_round_hunters[j]
+   available_round_hunters[j]=temp
+ return available_round_hunters.pop_back()
+
+func _arianna_introduction(hunter: String) -> String:
+ var lines:Array=ARIANNA_RAVEN_BANTER if hunter=="The Raven" else ARIANNA_HUNTER_BANTER.get(hunter,["Let's meet our next Hunter."])
+ var used:Array=used_intro_banter.get(hunter,[])
+ if used.size()>=lines.size():
+  used.clear()
+ var possibilities:Array=[]
+ for i in range(lines.size()):
+  if not used.has(i):
+   possibilities.append(i)
+ var choice:int=possibilities[rng.randi_range(0,possibilities.size()-1)]
+ used.append(choice)
+ used_intro_banter[hunter]=used
+ return str(lines[choice])
+
 func _begin_hunter_intro() -> void:
  phase="entrance"
- current_hunter=HUNTERS[contestant_index%6]
+ current_hunter=_draw_round_hunter()
+ last_intro_joke=_arianna_introduction(current_hunter)
  message=SLOGANS.entrance+"  "+current_hunter+" approaches!"
  _clear_ui()
  _heading("HUNTER ENTRANCE")
  _scoreboard()
  _walk_out(current_hunter)
  _button("CONTINUE TO HUNTER OFFERS",_show_offers)
- _show_dialogue("Arianna Dawson",["You're in their territory now!","Here comes "+current_hunter+"."])
+ _show_dialogue("Arianna Dawson",["For our next contestant, let's meet the opposition.",last_intro_joke,"Please welcome "+current_hunter+"!"])
 
 func _walk_out(hunter: String) -> void:
- # Instantiate the active Hunter rather than reusing Karli-Rae's placeholder.
+ # Instantiate the chosen Hunter and keep the screen and entrance in sync.
  if hunter_avatar != null and is_instance_valid(hunter_avatar):
   hunter_avatar.queue_free()
  hunter_avatar=_featured_hunter(hunter)
@@ -1598,7 +1669,7 @@ func _raven_offer() -> void:
   team_money*=2
   _final_team()
  )
- _show_dialogue("The Raven",["You survived the Hunters.","Now face the Raven.","Double or nothing?"])
+ _show_dialogue("Arianna Dawson",[_arianna_introduction("The Raven"),"And the question is: are you brave enough for double or nothing?"])
 
 func _final_team() -> void:
  phase="final_team"
