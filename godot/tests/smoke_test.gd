@@ -108,6 +108,20 @@ func _verify() -> void:
  if text_node.text!="THE RED RAIDER":
   _fail("Hunter identity did not update")
   return
+ # Professor is the grown-up Karli-Rae: she wears glasses, not braces.
+ var adult_professor:Node3D=game.call("_featured_hunter","The Professor")
+ var model_braces:bool=false
+ var model_glasses:int=0
+ for child in adult_professor.get_children():
+  if child is MeshInstance3D:
+   if absf(child.position.y-1.99)<0.005 and absf(child.position.z-0.25)<0.005:
+    model_braces=true
+   if absf(child.position.y-2.22)<0.005 and child.position.z>0.20:
+    model_glasses+=1
+ if model_braces or model_glasses<2:
+  _fail("Adult Professor must retain glasses but must not wear braces")
+  return
+ adult_professor.queue_free()
  game.call("_set_hunter_presentation","The Professor",true)
  var route: Array=game.get("entrance_waypoints")
  var bridge: Array=game.get("bridge_lights")
