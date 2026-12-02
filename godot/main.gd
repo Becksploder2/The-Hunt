@@ -120,6 +120,7 @@ var offered_money := 0
 var perfect_bonus := 0
 var current_hunter := "The Professor"
 var available_round_hunters: Array[String] = []
+var btw_lineup: Array[String] = []
 var used_intro_banter: Dictionary = {}
 var last_intro_joke := ""
 var player_steps := 2
@@ -867,8 +868,9 @@ func _build_btw_stage() -> void:
   _box(studio,Vector3(2.45,1.22,1.45),Vector3(x,0.67,z),DARK)
   _box(studio,Vector3(2.55,0.14,1.55),Vector3(x,1.35,z),Color("#3b3046"),true)
   _box(studio,Vector3(2.25,0.7,0.13),Vector3(x,0.68,z+0.8),Color("#271c29"))
-  _text(studio,HUNTERS[i].to_upper(),Vector3(x,0.78,z+0.92),30,0.004,WHITE)
-  var hunter:Node3D=_featured_hunter(HUNTERS[i])
+  var podium_hunter:String=btw_lineup[i] if btw_lineup.size()==HUNTERS.size() else HUNTERS[i]
+  _text(studio,podium_hunter.to_upper(),Vector3(x,0.78,z+0.92),30,0.004,WHITE)
+  var hunter:Node3D=_featured_hunter(podium_hunter)
   hunter.position=Vector3(x,1.39,z)
   hunter.rotation.y=0.0
   hunter.name="BTW_Hunter_%d"%i
@@ -1323,6 +1325,14 @@ func _start_show(chosen_mode: String) -> void:
  round_results.clear()
  double_or_nothing=false
  available_round_hunters.clear()
+ btw_lineup.clear()
+ for hunter_name in HUNTERS:
+  btw_lineup.append(hunter_name)
+ for i in range(btw_lineup.size()-1,0,-1):
+  var j:int=rng.randi_range(0,i)
+  var temp:String=btw_lineup[i]
+  btw_lineup[i]=btw_lineup[j]
+  btw_lineup[j]=temp
  used_intro_banter.clear()
  last_intro_joke=""
  message=SLOGANS.opening if mode=="hunt" else SLOGANS.btw
@@ -1818,12 +1828,12 @@ func _btw_intro() -> void:
  _heading("THE PACK IS COMING")
  _label("%d Hunters — prize $%s" % [btw_hunters,_money(team_money)])
  for i in range(btw_hunters):
-  _label(HUNTERS[i])
+  _label(btw_lineup[i])
  _button("BEGIN CLOCK BATTLE",func() -> void:
   time_remaining=60.0
   btw_turn="player"
   btw_ai_seconds=0
-  music_director.play_entrance(HUNTERS[0],"btw")
+  music_director.play_entrance(btw_lineup[0],"btw")
   _btw_duel()
  )
 
