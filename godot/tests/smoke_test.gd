@@ -166,7 +166,7 @@ func _verify() -> void:
   _fail("New contestant did not draw a random regular Hunter")
   return
  if str(game.get("tron_title").text)!=active_name.to_upper():
-  _fail("Hunter portrait and titantron are out of sync")
+  _fail("Hunter portrait and titantron are out of sync: selected=%s; tron=%s" % [active_name,str(game.get("tron_title").text)])
   return
  if str(game.get("last_intro_joke")).is_empty():
   _fail("Arianna did not announce playful Hunter banter")
