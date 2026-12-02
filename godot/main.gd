@@ -69,7 +69,7 @@ var phase := "menu"
 var question_index := 0
 var answer_number := 0
 var right_answers := 0
-var time_remaining := 120.0
+var time_remaining := 60.0
 var individual_money := 0
 var team_money := 0
 var surviving := 0
@@ -89,6 +89,14 @@ var final_stage := "team"
 var double_or_nothing := false
 var btw_hunters := 2
 var btw_clock := 75.0
+var btw_turn := "player"
+var btw_ai_seconds := 0
+var btw_cash_failed := false
+var head_player_answer := -1
+var head_hunter_answer := -1
+var final_target := 0
+var raven_ai_seconds := 0
+var raven_accuracy := 0.73
 var total_elapsed := 0.0
 var walking := false
 var entrance_light: OmniLight3D
@@ -993,7 +1001,7 @@ func _scoreboard() -> void:
  cash_label=_label("CONTESTANT  $%s      |      TEAM PRIZE  $%s" % [_money(individual_money),_money(team_money)])
  cash_label.add_theme_color_override("font_color",Color("#ffe7b0"))
  cash_label.add_theme_font_size_override("font_size",22)
- timer_label=_label("TIME  %s     •     QUESTIONS  %d/10" % [_clock_string(ceili(time_remaining)),answer_number])
+ timer_label=_label(("TIME  %s     •     ANSWERED  %d" % [_clock_string(ceili(time_remaining)),answer_number]) if mode=="hunt" else "CASH BUILDER  %d/5" % answer_number)
  timer_label.add_theme_font_size_override("font_size",22)
  timer_label.add_theme_color_override("font_color",Color("#ffffff"))
  _update_3d_screens()
@@ -1028,8 +1036,12 @@ func _update_head_to_head_board() -> void:
 func _update_broadcast_clock() -> void:
  if broadcast_clock==null or not is_instance_valid(broadcast_clock):
   return
- var limit:int=5 if mode=="btw" else 10
- broadcast_clock.text="TIME  %s     |     $%s     |     %d/%d ANSWERED" % [_clock_string(ceili(time_remaining)),_money(individual_money),answer_number,limit]
+ if mode=="btw" and phase=="builder":
+  broadcast_clock.text="CASH BUILDER  %d/5     |     $%s" % [answer_number,_money(individual_money)]
+ elif mode=="btw":
+  broadcast_clock.text="%s TURN  |  PLAYER %s  |  HUNTERS %s" % [btw_turn.to_upper(),_clock_string(ceili(time_remaining)),_clock_string(ceili(btw_clock))]
+ else:
+  broadcast_clock.text="TIME  %s     |     $%s     |     ANSWERED  %d" % [_clock_string(ceili(time_remaining)),_money(individual_money),answer_number]
 
 func _update_3d_screens() -> void:
  _update_broadcast_clock()
@@ -1192,15 +1204,17 @@ func _builder_intro() -> void:
  individual_money=0
  right_answers=0
  answer_number=0
- time_remaining=120.0 if mode=="hunt" else 60.0
- message=("CONTESTANT %d: Ten questions or two minutes. $10,000 per correct answer." % [contestant_index+1]) if mode=="hunt" else "Beat the Wolfpack: answer up to five questions."
+ time_remaining=60.0 if mode=="hunt" else 0.0
+ message=("CONTESTANT %d: 60 seconds. $10,000 per correct answer. Pass whenever you need to." % [contestant_index+1]) if mode=="hunt" else "Beat the Wolfpack: five Cash Builder questions. One wrong answer ends the round."
  _clear_ui()
  _heading("CASH BUILDER — "+(SLOGANS.builder if mode=="hunt" else SLOGANS.btw))
  _scoreboard()
  _button("START CASH BUILDER",func() -> void:
   phase="builder"
+  btw_cash_failed=false
   _question_screen()
-  countdown.start()
+  if mode=="hunt":
+   countdown.start()
  )
  _button("MAIN MENU",_main_menu)
  _show_dialogue("Arianna Dawson",["Welcome to The Hunt!" if mode=="hunt" else "Welcome to Beat the Wolfpack!","Let's build that prize fund.","Press START CASH BUILDER when you're ready."])
@@ -1215,60 +1229,80 @@ func _question_screen() -> void:
  _clear_ui()
  _update_3d_screens()
  _scoreboard()
- _set_studio_camera("hunt_table" if mode=="hunt" else "btw_wide")
  active_question=_question()
  _show_broadcast_question(active_question,func(choice: int) -> void: _respond(choice))
-
+ if mode=="hunt":
+  var pass_button:=Button.new()
+  pass_button.name="CashBuilderPass"
+  pass_button.text="PASS"
+  pass_button.custom_minimum_size=Vector2(250,42)
+  pass_button.pressed.connect(func() -> void: _respond(-1))
+  question_column.add_child(pass_button)
 func _respond(choice: int) -> void:
  if phase!="builder":
   return
- var correct: bool=choice==int(active_question[2])
- _reveal_answer(choice,correct)
+ var correct:bool=choice>=0 and choice==int(active_question[2])
+ if choice>=0:
+  _reveal_answer(choice,correct)
  answer_number+=1
  if correct:
   studio_burst=1.0
   right_answers+=1
   individual_money+=10000 if mode=="hunt" else 1000
- message="CORRECT! +$%s" % _money(10000 if mode=="hunt" else 1000) if correct else "Incorrect."
- if answer_number>= (10 if mode=="hunt" else 5):
+ if mode=="btw" and not correct:
+  btw_cash_failed=true
+ message="CORRECT!" if correct else "PASS" if choice<0 else "INCORRECT"
+ if mode=="btw" and (btw_cash_failed or answer_number>=5):
+  _end_builder()
+ elif mode=="hunt" and time_remaining<=0.0:
   _end_builder()
  else:
   _question_screen()
-
 func _tick() -> void:
- if phase=="builder":
+ if phase=="builder" and mode=="hunt":
   time_remaining=maxf(0.0,time_remaining-1.0)
-  if timer_label != null and is_instance_valid(timer_label):
-   timer_label.text="TIME  %s     •     QUESTIONS  %d/10" % [_clock_string(ceili(time_remaining)),answer_number]
   _update_3d_screens()
-  if time_remaining<=0:
+  if time_remaining<=0.0:
    _end_builder()
- elif phase=="final_team" or phase=="final_raven" or phase=="btw_duel":
+ elif phase=="final_team":
   time_remaining=maxf(0.0,time_remaining-1.0)
-  if timer_label != null and is_instance_valid(timer_label):
-   timer_label.text="TIME  "+_clock_string(ceili(time_remaining))
   _update_3d_screens()
-  if time_remaining<=0:
-   if phase=="final_team":
-    _final_raven()
-   elif phase=="final_raven":
-    _show_result(raven_score<final_score)
-   else:
-    _show_result(true)
-
+  if time_remaining<=0.0:
+   _end_team_final()
+ elif phase=="final_raven":
+  time_remaining=maxf(0.0,time_remaining-1.0)
+  _update_3d_screens()
+  if time_remaining<=0.0:
+   _show_result(true)
+   return
+  raven_ai_seconds+=1
+  if raven_ai_seconds>=2:
+   raven_ai_seconds=0
+   _raven_ai_answer()
+ elif phase=="btw_duel":
+  if btw_turn=="player":
+   time_remaining=maxf(0.0,time_remaining-1.0)
+  else:
+   btw_clock=maxf(0.0,btw_clock-1.0)
+  _update_3d_screens()
+  if btw_clock<=0.0:
+   _show_result(true)
+   return
+  if time_remaining<=0.0:
+   _show_result(false)
+   return
+  if btw_turn=="hunter":
+   btw_ai_seconds+=1
+   if btw_ai_seconds>=2:
+    btw_ai_seconds=0
+    _btw_hunter_answer()
 func _end_builder() -> void:
  countdown.stop()
- if mode=="hunt" and right_answers==10 and answer_number==10:
-  perfect_bonus=int(floor(time_remaining/10.0))*1000
-  individual_money+=perfect_bonus
-  perfect_rounds+=1
-  message="PERFECT 10/10! Time bonus: $%s. Raven Super Offer unlocked." % _money(perfect_bonus)
  if mode=="btw":
   team_money=individual_money
   _btw_selection()
  else:
   _begin_hunter_intro()
-
 func _begin_hunter_intro() -> void:
  phase="entrance"
  current_hunter=HUNTERS[contestant_index%6]
