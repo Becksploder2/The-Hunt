@@ -115,6 +115,20 @@ func _verify() -> void:
  if screen==null:
   _fail("Hunter screen missing")
   return
+ var active_name:String=str(game.get("current_hunter"))
+ if active_name=="The Raven" or (game.get("available_round_hunters") as Array).size()!=5:
+  _fail("New contestant did not draw a random regular Hunter")
+  return
+ if str(game.get("tron_title").text)!=active_name.to_upper():
+  _fail("Hunter portrait and titantron are out of sync: selected=%s; tron=%s" % [active_name,str(game.get("tron_title").text)])
+  return
+ if str(game.get("last_intro_joke")).is_empty():
+  _fail("Arianna did not announce playful Hunter banter")
+  return
+ var intro_lines:Array=game.get("dialogue_queue")
+ if not intro_lines.has(game.get("last_intro_joke")):
+  _fail("Arianna's teasing introduction was not queued for delivery")
+  return
  game.call("_set_hunter_presentation","The Red Raider",true)
  var text_node: Label3D=game.get("tron_title")
  if text_node.text!="THE RED RAIDER":
@@ -160,20 +174,6 @@ func _verify() -> void:
   return
  if sloped.to_global(Vector3(0,0,-3.0)).y<=sloped.to_global(Vector3(0,0,3.0)).y:
   _fail("Hunter end of tilted table must be higher than contestant end")
-  return
- var active_name:String=str(game.get("current_hunter"))
- if active_name=="The Raven" or (game.get("available_round_hunters") as Array).size()!=5:
-  _fail("New contestant did not draw a random regular Hunter")
-  return
- if str(game.get("tron_title").text)!=active_name.to_upper():
-  _fail("Hunter portrait and titantron are out of sync: selected=%s; tron=%s" % [active_name,str(game.get("tron_title").text)])
-  return
- if str(game.get("last_intro_joke")).is_empty():
-  _fail("Arianna did not announce playful Hunter banter")
-  return
- var intro_lines:Array=game.get("dialogue_queue")
- if not intro_lines.has(game.get("last_intro_joke")):
-  _fail("Arianna's teasing introduction was not queued for delivery")
   return
  if game.get("phase") != "entrance" or game.get("hunter_avatar") == null:
   _fail("Hunter entrance did not initialize")
