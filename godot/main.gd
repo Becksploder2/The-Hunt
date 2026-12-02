@@ -1232,6 +1232,10 @@ func _question_screen() -> void:
  active_question=_question()
  _show_broadcast_question(active_question,func(choice: int) -> void: _respond(choice))
  if mode=="hunt":
+  var previous_pass:=question_column.get_node_or_null("CashBuilderPass")
+  if previous_pass!=null:
+   previous_pass.queue_free()
+   question_column.remove_child(previous_pass)
   var pass_button:=Button.new()
   pass_button.name="CashBuilderPass"
   pass_button.text="PASS"
@@ -1386,25 +1390,28 @@ func _hunter_sits_and_speaks() -> void:
 func _show_offers() -> void:
  countdown.stop()
  tron_active=true
- camera.position=Vector3(0,6.8,13.7)
- camera.look_at(Vector3(0,1.8,-2.1))
+ _set_studio_camera("hunt_table")
  phase="offers"
  music_director.stop_entrance()
  _clear_ui()
  message=SLOGANS.offers
  _heading(current_hunter+" — HUNTER OFFERS")
  _scoreboard()
- var base:=maxi(10000,individual_money)
- var offers=[maxi(1000,base/2),individual_money,base*3]
+ var base:int=maxi(10000,individual_money)
+ var accuracy:float=float(right_answers)/float(maxi(1,answer_number))
+ var performance:float=clampf(float(right_answers)/12.0*0.65+accuracy*0.35,0.0,1.0)
+ var low:int=maxi(0,int(floor(float(individual_money)*(0.15+0.45*performance)/1000.0))*1000)
+ var high:int=int(ceil((float(individual_money)+maxf(5000.0,float(individual_money)*(1.5+3.0*performance)))/1000.0))*1000
+ var offers:Array[int]=[low,individual_money,high]
+ var starts:Array[int]=[2,3,4]
  for i in range(3):
-  var pick:=i
-  _button(["LOW","MIDDLE","HIGH"][i]+"  $"+_money(offers[i]),func() -> void:
+  var pick:int=i
+  _button(["LOW OFFER","CASH BUILDER","HIGH OFFER"][i]+"  $"+_money(offers[i])+"  |  START "+str(starts[i])+"/6",func() -> void:
    offered_money=offers[pick]
-   player_steps=[1,2,3][pick]
+   player_steps=starts[pick]
    hunter_steps=0
    _head_to_head()
   )
-
 func _head_to_head() -> void:
  if contestant_avatar != null and is_instance_valid(contestant_avatar):
   contestant_avatar.queue_free()
@@ -1423,33 +1430,59 @@ func _head_to_head() -> void:
  _h2h_question()
 
 func _h2h_question() -> void:
+ if phase!="head_to_head":
+  phase="head_to_head"
  _update_head_to_head_board()
  _set_studio_camera("hunt_table")
- for child in content.get_children():
-  content.remove_child(child)
-  child.queue_free()
+ _clear_ui()
  _heading("FACE THE HUNTER")
- _label("Contestant step %d/6 · Hunter step %d/6" % [player_steps,hunter_steps])
- _label("At stake: $"+_money(offered_money))
+ _label("CONTESTANT %d/6  •  HUNTER %d/6  •  $%s" % [player_steps,hunter_steps,_money(offered_money)])
  active_question=_question()
- _show_broadcast_question(active_question,func(selected: int) -> void:
-   var correct: bool=selected==int(active_question[2])
-   _reveal_answer(selected,correct)
-   if correct:
-    studio_burst=1.0
-    player_steps+=1
-   else:
-    hunter_steps+=1
-   if hunter_steps>=player_steps:
-    _end_head_to_head(false)
-   elif player_steps>=6:
-    _end_head_to_head(true)
-   else:
-    if hunter_steps>=player_steps-1:
-     message=SLOGANS.pressure
-    _h2h_question()
- )
+ _show_broadcast_question(active_question,func(selected: int) -> void: _lock_h2h_answer(selected))
 
+func _lock_h2h_answer(selected: int) -> void:
+ if phase!="head_to_head":
+  return
+ head_player_answer=selected
+ head_hunter_answer=int(active_question[2]) if rng.randf()<0.73 else (int(active_question[2])+rng.randi_range(1,3))%4
+ phase="head_locked"
+ _clear_ui()
+ _heading("BOTH ANSWERS LOCKED IN")
+ _label(str(active_question[0]),true)
+ _label("CONTESTANT LOCKED: "+["A","B","C","D"][selected])
+ _label("HUNTER LOCKED: HIDDEN UNTIL REVEAL")
+ _button("REVEAL BOTH ANSWERS",_reveal_h2h_answers)
+
+func _reveal_h2h_answers() -> void:
+ if phase!="head_locked":
+  return
+ var player_correct:bool=head_player_answer==int(active_question[2])
+ var hunter_correct:bool=head_hunter_answer==int(active_question[2])
+ if player_correct:
+  player_steps+=1
+ if hunter_correct:
+  hunter_steps+=1
+ answer_cues.play_answer(player_correct)
+ phase="head_reveal"
+ _clear_ui()
+ _update_head_to_head_board()
+ _heading("HEAD-TO-HEAD — ANSWERS REVEALED")
+ _label(str(active_question[0]),true)
+ _label("YOU:  "+["A","B","C","D"][head_player_answer]+"  —  "+("CORRECT" if player_correct else "INCORRECT"))
+ _label("HUNTER:  "+["A","B","C","D"][head_hunter_answer]+"  —  "+("CORRECT" if hunter_correct else "INCORRECT"))
+ _label("CONTESTANT %d/6  •  HUNTER %d/6" % [player_steps,hunter_steps])
+ _button("CONTINUE",_continue_h2h)
+
+func _continue_h2h() -> void:
+ if phase!="head_reveal":
+  return
+ if player_steps>=6:
+  _end_head_to_head(true)
+ elif hunter_steps>=player_steps:
+  _end_head_to_head(false)
+ else:
+  phase="head_to_head"
+  _h2h_question()
 func _end_head_to_head(won: bool) -> void:
  if warning_light != null:
   warning_light.light_energy=0.0
@@ -1461,7 +1494,10 @@ func _end_head_to_head(won: bool) -> void:
  if contestant_index<4:
   _builder_intro()
  else:
-  _raven_offer()
+  if surviving>0:
+   _raven_offer()
+  else:
+   _show_result(false)
 
 func _raven_offer() -> void:
  phase="raven_offer"
