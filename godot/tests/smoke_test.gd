@@ -162,7 +162,7 @@ func _verify() -> void:
   _fail("Hunter end of tilted table must be higher than contestant end")
   return
  var active_name:String=str(game.get("current_hunter"))
- if active_name=="The Raven" or not (game.get("available_round_hunters") as Array).size()==5:
+ if active_name=="The Raven" or (game.get("available_round_hunters") as Array).size()!=5:
   _fail("New contestant did not draw a random regular Hunter")
   return
  if str(game.get("tron_title").text)!=active_name.to_upper():
