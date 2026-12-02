@@ -1629,36 +1629,47 @@ func _resolve_pushback(choice: int) -> void:
  countdown.start()
  _raven_question_screen()
 
+func _btw_offer(count: int) -> Dictionary:
+ # Performance-based prototype offer, adapted from the Chase project's BTC rules.
+ var performance:int=mini(5,right_answers)
+ var seconds:int=maxi(15,int(round(69.0-float(count)*7.0+float(performance)*2.0)))
+ var base:int=maxi(1000,individual_money)
+ var prize:int=int(round(float(base*(count+performance))*(1.0+float(performance)*0.18)/1000.0))*1000
+ return {"seconds":seconds,"prize":prize}
+
 func _btw_selection() -> void:
+ countdown.stop()
  phase="btw_selection"
- _set_studio_camera("btw_wide")
- _update_btw_stations()
+ _set_studio_camera("btw_hunters")
  _clear_ui()
  message=SLOGANS.btw
- _heading("BEAT THE WOLFPACK")
- _scoreboard()
- for n in range(1,8):
-  var count:=n
-  _button("FACE %d HUNTERS — $%s" % [n,_money(team_money*n)],func() -> void:
+ _heading("BEAT THE HUNTERS — CHOOSE YOUR CHALLENGE")
+ _label("Five-question Cash Builder: $%s. Pick 2–5 Hunters." % _money(individual_money))
+ _label("More Hunters = a harder challenge and a different prize offer.")
+ for n in range(2,6):
+  var count:int=n
+  var offer:Dictionary=_btw_offer(count)
+  _button("%d HUNTERS  —  $%s  •  %d SECONDS" % [n,_money(int(offer["prize"])),int(offer["seconds"])],func() -> void:
    btw_hunters=count
-   team_money*=count
-   _update_btw_stations()
+   btw_clock=float(offer["seconds"])
+   team_money=int(offer["prize"])
    _btw_intro()
   )
+ _update_btw_stations()
 
 func _btw_intro() -> void:
  phase="btw_intro"
+ _clear_ui()
  _set_studio_camera("btw_hunters")
  _update_btw_stations()
- _clear_ui()
  _heading("THE PACK IS COMING")
- _label("Introducing "+str(btw_hunters)+" Hunters")
- # Entrance themes are announced in sequence; no proprietary songs bundled.
+ _label("%d Hunters — prize $%s" % [btw_hunters,_money(team_money)])
  for i in range(btw_hunters):
   _label(HUNTERS[i])
  _button("BEGIN CLOCK BATTLE",func() -> void:
-  time_remaining=60
-  btw_clock=45+float(7-btw_hunters)*10.0
+  time_remaining=60.0
+  btw_turn="player"
+  btw_ai_seconds=0
   music_director.play_entrance(HUNTERS[0],"btw")
   _btw_duel()
  )
@@ -1667,28 +1678,45 @@ func _btw_duel() -> void:
  phase="btw_duel"
  _set_studio_camera("btw_duel")
  _update_btw_stations()
- countdown.start()
+ if countdown.is_stopped():
+  countdown.start()
+ _btw_battle_question()
+
+func _btw_battle_question() -> void:
+ if phase!="btw_duel":
+  return
  _clear_ui()
- _heading("WOLFPACK CLOCK BATTLE")
+ _heading("BEAT THE HUNTERS — CLOCK BATTLE")
  _scoreboard()
- _label("Your time: "+_clock_string(ceili(time_remaining))+" · Hunters: "+_clock_string(ceili(btw_clock)))
+ _update_3d_screens()
  active_question=_question()
- _show_broadcast_question(active_question,func(selected: int) -> void:
-   _reveal_answer(selected,selected==int(active_question[2]))
-   if selected==int(active_question[2]):
-    btw_clock=maxf(0.0,btw_clock-5.0)
-    _update_3d_screens()
-    if btw_clock<=0:
-     _show_result(true)
-     return
-   else:
-    time_remaining=maxf(0.0,time_remaining-4.0)
-    _update_3d_screens()
-   if time_remaining<=0:
-    _show_result(false)
-   else:
-    _btw_duel()
- )
+ if btw_turn=="player":
+  _show_broadcast_question(active_question,func(selected: int) -> void: _btw_player_answer(selected))
+ else:
+  _label("HUNTERS' TURN  •  %d HUNTERS ACTIVE" % btw_hunters,true)
+  _label("QUESTION: "+str(active_question[0]),true)
+  _label("The Hunters are buzzing in. Their clock is running.")
+
+func _btw_player_answer(choice: int) -> void:
+ if phase!="btw_duel" or btw_turn!="player":
+  return
+ var correct:bool=choice==int(active_question[2])
+ _reveal_answer(choice,correct)
+ if correct:
+  btw_turn="hunter"
+  btw_ai_seconds=0
+ # A wrong answer or pass leaves the contestant's clock running.
+ _btw_battle_question()
+
+func _btw_hunter_answer() -> void:
+ if phase!="btw_duel" or btw_turn!="hunter":
+  return
+ var correct:bool=rng.randf()<0.78
+ answer_cues.play_answer(correct)
+ if correct:
+  btw_turn="player"
+ # A missed Hunter question leaves the Hunters' clock running.
+ _btw_battle_question()
 
 func _start_raven_victory_celebration() -> void:
  # A Wolfpack-colored confetti shower is unique to beating The Raven.
