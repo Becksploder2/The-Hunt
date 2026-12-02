@@ -454,7 +454,8 @@ func _featured_hunter(name: String) -> Node3D:
    hair=Color("#95714e")
  var model := _avatar(studio,jacket,SKIN,glasses,braces)
  model.name=name.replace(" ","")
- _hair_shape(model,hair,"Long" if name=="The Professor":
+ _hair_shape(model,hair,"Long" if name in ["The Professor","The Girl Genius","The Warden","The Red Raider"] else "Short")
+ if name=="The Professor":
   # Adult Karli-Rae's distinctive warm gold glasses chain.
   for side in [-1.0,1.0]:
    var chain:=_rounded_limb(model,"GlassesChain",Vector3(side*0.34,1.94,0.17),0.016,0.57,Color("#edbf83"))
