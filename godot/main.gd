@@ -317,7 +317,8 @@ func _featured_hunter(name: String) -> Node3D:
    jacket=Color("#b6233e")
    hair=Color("#edc878")
    glasses=true
-   braces=true
+   # Adult Karli-Rae Gomez: retain her glasses, no orthodontic braces.
+   braces=false
   "The Girl Genius":
    jacket=Color("#663b86")
    hair=Color("#f044ae")
