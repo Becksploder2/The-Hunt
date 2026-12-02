@@ -428,6 +428,77 @@ func _animate_stage_lights(delta: float) -> void:
  if entrance_light != null and is_instance_valid(entrance_light) and not walking:
   entrance_light.light_energy=(3.5+1.2*sin(studio_fx_clock*1.8)) if entrance_mode else 2.2
 
+func _build_ravens_lair_architecture() -> void:
+ # Original Raven's Lair: asymmetric architectural wings frame a clear
+ # rear cave entrance. No copied television set pieces or licensed assets.
+ var root:=Node3D.new()
+ root.name="RavensLairArchitecture"
+ studio.add_child(root)
+ var stone:=Color("#141019")
+ var shadow:=Color("#241724")
+ var gold:=Color("#ed9a48")
+ _box(root,Vector3(33.0,0.14,28.0),Vector3(0,-0.055,-3.2),Color("#101014"))
+ # The central -Z lane is reserved for the cave, bridge, and raised chair.
+ for side in [-1.0,1.0]:
+  for i in range(4):
+   var spread:float=float(i)*1.55
+   var x:float=side*(4.6+spread)
+   var z:float=-13.7+float(i)*1.5
+   var wing:=_box(root,Vector3(0.65,5.8-spread*0.40,2.8),Vector3(x,3.0-spread*0.18,z),stone)
+   wing.rotation_degrees.z=-side*(10.0+float(i)*4.0)
+   var edge:=_box(root,Vector3(0.13,4.4-spread*0.26,2.90),Vector3(x-side*0.37,3.02-spread*0.20,z+0.03),RED,true)
+   edge.rotation_degrees.z=wing.rotation_degrees.z
+   _box(root,Vector3(0.75,0.19,2.65),Vector3(x,5.8-spread*0.40,z),gold,true)
+  # Keep tall stone sidewalls outside the play lanes.
+  _box(root,Vector3(0.8,5.8,13.5),Vector3(side*12.25,2.8,-5.4),shadow)
+  for n in range(7):
+   var zstrip:float=-11.0+float(n)*1.65
+   _box(root,Vector3(0.23,0.12,1.05),Vector3(side*11.75,4.4,zstrip),RED if n%2==0 else gold,true)
+ # Twin chevrons produce an original raven-wing silhouette above the cave.
+ for side in [-1.0,1.0]:
+  for n in range(4):
+   var beam:=_box(root,Vector3(2.7,0.22,0.30),Vector3(side*(2.6+float(n)*1.65),6.40-float(n)*0.48,-13.9),gold if n==0 else RED,true)
+   beam.rotation_degrees.z=-side*18.0
+ _text(root,"THE RAVEN'S LAIR",Vector3(0,6.50,-14.22),66,0.0048,WHITE)
+
+func _build_wolfpack_coliseum_architecture() -> void:
+ # A wide, geometric wolf-head-inspired arch and overhead gallery.
+ # Clearances preserve seven Hunter podiums, both clocks, and the player.
+ var root:=Node3D.new()
+ root.name="WolfpackColiseumArchitecture"
+ studio.add_child(root)
+ var graphite:=Color("#191722")
+ var chrome:=Color("#51505f")
+ var amber:=Color("#ffb24a")
+ _box(root,Vector3(32.0,0.16,27.5),Vector3(0,-0.045,-3.4),Color("#15131d"))
+ # Split faceted arch: ears at the outer corners, no centre leg over rostrums.
+ for side in [-1.0,1.0]:
+  var upright:=_box(root,Vector3(0.75,6.45,0.75),Vector3(side*12.0,3.2,-7.8),graphite)
+  upright.rotation_degrees.z=-side*8.0
+  var led:=_box(root,Vector3(0.16,5.7,0.84),Vector3(side*11.70,3.0,-7.75),RED,true)
+  led.rotation_degrees.z=-side*8.0
+  var ear:=_box(root,Vector3(3.4,0.65,0.80),Vector3(side*9.6,6.5,-8.0),chrome)
+  ear.rotation_degrees.z=side*24.0
+  var ear_led:=_box(root,Vector3(3.25,0.12,0.87),Vector3(side*9.55,6.82,-7.95),amber,true)
+  ear_led.rotation_degrees.z=side*24.0
+  for i in range(8):
+   _box(root,Vector3(0.22,0.20,0.9),Vector3(side*14.1,0.65+float(i)*0.70,-5.6),amber if i%2==0 else RED,true)
+ # The entire arch stays above and behind the existing Hunter gallery.
+ _box(root,Vector3(18.0,0.7,0.75),Vector3(0,6.25,-8.0),graphite)
+ _box(root,Vector3(18.2,0.15,0.81),Vector3(0,6.67,-7.96),amber,true)
+ for n in range(9):
+  _box(root,Vector3(0.12,0.45,0.84),Vector3(-7.6+float(n)*1.9,6.2,-7.96),RED,true)
+ # Original central wolf insignia, geometric rather than borrowed logos.
+ for side in [-1.0,1.0]:
+  var cheek:=_box(root,Vector3(1.6,0.23,0.22),Vector3(side*1.0,6.00,-7.45),amber,true)
+  cheek.rotation_degrees.z=-side*27.0
+ _text(root,"WOLFPACK COLISEUM",Vector3(0,7.10,-8.18),60,0.005,WHITE)
+ # Runway lighting leads to the central contestant station, off the clock faces.
+ for i in range(6):
+  var z:float=6.1+float(i)*1.2
+  for side in [-1.0,1.0]:
+   _box(root,Vector3(0.18,0.07,0.74),Vector3(side*2.9,0.045,z),RED if i%2==0 else amber,true)
+
 func _rebuild_studio() -> void:
  board_marks.clear()
  hunt_board_cells.clear()
@@ -453,15 +524,18 @@ func _rebuild_studio() -> void:
  add_child(studio)
  _box(studio,Vector3(34,0.35,32),Vector3(0,-0.3,-3.4),Color("#131b27"))
  _box(studio,Vector3(34,8,0.35),Vector3(0,3.4,-15.0),Color("#111723"))
- # A single architectural light ribbon replaces layered floating signage.
- _box(studio,Vector3(15.0,0.12,0.24),Vector3(0,7.0,-14.55),ORANGE,true)
+ if mode=="hunt":
+  _build_ravens_lair_architecture()
+ else:
+  _build_wolfpack_coliseum_architecture()
  _build_uk_side_led_banks()
  if mode=="hunt":
   _build_lair_bridge()
   _build_hunter_titantron()
   _build_host_rear_screen()
  else:
-  _arch(studio,7.7,-7.3)
+  # Coliseum's own elevated arch replaces the old generic entrance arch.
+  pass
  entrance_banner=_text(studio,"",Vector3(0.0,5.3,-11.0) if mode=="hunt" else Vector3(7.7,4.45,-6.52),42,0.005,WHITE)
  entrance_light=OmniLight3D.new()
  entrance_light.position=Vector3(0.0,4.0,-11.0) if mode=="hunt" else Vector3(7.7,3.0,-6.2)
