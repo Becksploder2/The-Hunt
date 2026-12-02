@@ -46,6 +46,13 @@ func _verify() -> void:
   return
  game.call("_start_show", "hunt")
  await process_frame
+ var lair:Node=game.get("studio").get_node_or_null("RavensLairArchitecture")
+ if lair==null or lair.get_child_count()<20:
+  _fail("Original 3D Raven's Lair architecture missing")
+  return
+ if game.get("studio").get_node_or_null("WolfpackColiseumArchitecture")!=null:
+  _fail("Coliseum geometry leaked into the Hunt set")
+  return
  if game.get("phase") != "builder_intro":
   _fail("Cash Builder did not initialize")
   return
@@ -176,6 +183,13 @@ func _verify() -> void:
  await process_frame
  if game.get("phase") != "builder_intro":
   _fail("Beat the Wolfpack did not initialize")
+  return
+ var coliseum:Node=game.get("studio").get_node_or_null("WolfpackColiseumArchitecture")
+ if coliseum==null or coliseum.get_child_count()<20:
+  _fail("Original 3D Wolfpack Coliseum arena architecture missing")
+  return
+ if game.get("studio").get_node_or_null("RavensLairArchitecture")!=null:
+  _fail("Raven's Lair architecture leaked into Beat the Hunters")
   return
  var hunters: Array=game.get("btw_actors")
  var spotlights: Array=game.get("btw_spotlights")
