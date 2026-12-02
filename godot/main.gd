@@ -308,22 +308,98 @@ func _arch(parent: Node3D, x: float, z: float) -> void:
   _box(parent,Vector3(3.6-float(i)*0.3,0.18,1.1),Vector3(x,4.5-float(i)*0.5,z-0.08),Color("#24232b"))
  _text(parent,"HUNTER'S LAIR",Vector3(x,5.55,z+0.65),50,0.006,ORANGE)
 
+func _ellipsoid(parent: Node3D, part_name: String, center: Vector3, radii: Vector3, color: Color) -> MeshInstance3D:
+ var part:=MeshInstance3D.new()
+ part.name=part_name
+ var shape:=SphereMesh.new()
+ shape.radius=1.0
+ shape.height=2.0
+ shape.radial_segments=20
+ shape.rings=12
+ part.mesh=shape
+ part.position=center
+ part.scale=radii
+ part.material_override=_mat(color)
+ parent.add_child(part)
+ return part
+
+func _rounded_limb(parent: Node3D, part_name: String, center: Vector3, radius: float, length: float, color: Color, angle_degrees: float=0.0) -> MeshInstance3D:
+ var part:=MeshInstance3D.new()
+ part.name=part_name
+ var shape:=CapsuleMesh.new()
+ shape.radius=radius
+ shape.height=length
+ shape.radial_segments=14
+ shape.rings=6
+ part.mesh=shape
+ part.material_override=_mat(color)
+ part.position=center
+ part.rotation_degrees.z=angle_degrees
+ parent.add_child(part)
+ return part
+
+func _hair_shape(actor: Node3D, hair: Color, style: String="Short") -> void:
+ if style=="Bald":
+  return
+ _ellipsoid(actor,"HairCrown",Vector3(0,2.40,-0.035),Vector3(0.36,0.18,0.32),hair)
+ _ellipsoid(actor,"HairFringe",Vector3(-0.09,2.35,0.21),Vector3(0.26,0.10,0.12),hair)
+ if style in ["Long","Curly"]:
+  for side in [-1.0,1.0]:
+   var lock:=_rounded_limb(actor,"HairLock",Vector3(side*0.30,2.13,-0.13),0.11,0.58,hair)
+   if style=="Curly":
+    lock.scale=Vector3(1.2,0.85,1.2)
+ if style=="Curly":
+  for i in range(5):
+   _ellipsoid(actor,"Curl",Vector3(-0.28+float(i)*0.14,2.48,0.0),Vector3(0.13,0.14,0.14),hair)
+
 func _avatar(parent: Node3D, body_color: Color, face: Color, glasses := false, braces := false) -> Node3D:
- var actor := Node3D.new()
+ # Original smooth-shaded broadcast character. All parts are editable meshes,
+ # with face details facing positive Z toward the studio's principal camera.
+ var actor:=Node3D.new()
+ actor.name="BroadcastCharacter"
  parent.add_child(actor)
- _box(actor,Vector3(0.7,1.0,0.36),Vector3(0,1.28,0),body_color)
- _box(actor,Vector3(0.22,0.78,0.26),Vector3(-0.21,0.45,0),DARK)
- _box(actor,Vector3(0.22,0.78,0.26),Vector3(0.21,0.45,0),DARK)
- _box(actor,Vector3(0.19,0.78,0.22),Vector3(-0.52,1.34,0),face)
- _box(actor,Vector3(0.19,0.78,0.22),Vector3(0.52,1.34,0),face)
- _box(actor,Vector3(0.52,0.62,0.38),Vector3(0,2.15,0),face)
- _box(actor,Vector3(0.59,0.20,0.4),Vector3(0,2.48,0),Color("#523638"))
+ # Anatomical volumes in place of the old stacked rectangular prisms.
+ var pants:=Color("#20222d")
+ var shirt:=Color("#ded7cf")
+ var shoe:=Color("#13131c")
+ _ellipsoid(actor,"JacketTorso",Vector3(0,1.36,-0.02),Vector3(0.47,0.59,0.30),body_color)
+ _ellipsoid(actor,"ShirtFront",Vector3(0,1.49,0.245),Vector3(0.20,0.38,0.080),shirt)
+ _ellipsoid(actor,"Neck",Vector3(0,1.96,0),Vector3(0.16,0.17,0.16),face)
+ for side in [-1.0,1.0]:
+  _rounded_limb(actor,"Leg",Vector3(side*0.205,0.55,-0.03),0.145,0.97,pants,side*2.0)
+  _ellipsoid(actor,"Shoe",Vector3(side*0.205,0.12,0.13),Vector3(0.19,0.12,0.31),shoe)
+  _rounded_limb(actor,"RightArm" if side>0.0 else "LeftArm",Vector3(side*0.53,1.36,0),0.145,0.75,body_color,side*12.0)
+  _ellipsoid(actor,"Hand",Vector3(side*0.61,0.96,0.10),Vector3(0.12,0.16,0.11),face)
+  var lapel:=_ellipsoid(actor,"Lapel",Vector3(side*0.21,1.68,0.255),Vector3(0.13,0.30,0.065),body_color.lightened(0.12))
+  lapel.rotation_degrees.z=-side*26.0
+ _ellipsoid(actor,"Head",Vector3(0,2.22,0),Vector3(0.33,0.41,0.31),face)
+ for side in [-1.0,1.0]:
+  _ellipsoid(actor,"Ear",Vector3(side*0.335,2.19,0),Vector3(0.065,0.115,0.07),face)
+  _ellipsoid(actor,"EyeWhite",Vector3(side*0.14,2.23,0.285),Vector3(0.094,0.060,0.038),Color("#f5f3ec"))
+  _ellipsoid(actor,"Iris",Vector3(side*0.14,2.23,0.323),Vector3(0.037,0.045,0.015),Color("#443b38"))
+  _ellipsoid(actor,"Brow",Vector3(side*0.14,2.335,0.283),Vector3(0.11,0.022,0.024),Color("#593c35"))
+ _ellipsoid(actor,"Nose",Vector3(0,2.115,0.314),Vector3(0.066,0.105,0.078),face.lightened(0.06))
+ _ellipsoid(actor,"Mouth",Vector3(0,1.988,0.285),Vector3(0.145,0.032,0.025),Color("#723f43"))
  if glasses:
-  _box(actor,Vector3(0.25,0.15,0.06),Vector3(-0.16,2.22,0.23),RED)
-  _box(actor,Vector3(0.25,0.15,0.06),Vector3(0.16,2.22,0.23),RED)
-  _box(actor,Vector3(0.07,0.04,0.07),Vector3(0,2.22,0.26),RED)
+  # Three-dimensional rims and bridge, not solid rectangular glasses.
+  for side in [-1.0,1.0]:
+   var lens:=MeshInstance3D.new()
+   lens.name="GlassesFrame"
+   var ring:=TorusMesh.new()
+   ring.inner_radius=0.115
+   ring.outer_radius=0.131
+   ring.rings=8
+   ring.ring_segments=24
+   lens.mesh=ring
+   lens.rotation_degrees.x=90.0
+   lens.position=Vector3(side*0.152,2.23,0.348)
+   lens.material_override=_mat(RED)
+   actor.add_child(lens)
+  _ellipsoid(actor,"GlassesBridge",Vector3(0,2.23,0.35),Vector3(0.049,0.018,0.022),RED)
  if braces:
-  _box(actor,Vector3(0.29,0.07,0.06),Vector3(0,1.99,0.25),Color("#edf5ff"),true)
+  _ellipsoid(actor,"BracesSmile",Vector3(0,1.99,0.312),Vector3(0.145,0.034,0.018),Color("#f9f5ec"))
+  for i in range(5):
+   _ellipsoid(actor,"Bracket",Vector3(-0.098+float(i)*0.049,1.99,0.331),Vector3(0.016,0.022,0.008),Color("#b4c6d1"))
  return actor
 
 
@@ -378,19 +454,17 @@ func _featured_hunter(name: String) -> Node3D:
    hair=Color("#95714e")
  var model := _avatar(studio,jacket,SKIN,glasses,braces)
  model.name=name.replace(" ","")
- _box(model,Vector3(0.59,0.17,0.41),Vector3(0,2.51,0),hair)
- if name in ["The Professor","The Girl Genius","The Warden","The Red Raider"]:
-  for x in [-0.23,0.23]:
-   _box(model,Vector3(0.18,0.48,0.36),Vector3(x,2.18,-0.06),hair)
- if name=="The Professor":
-  for x in [-0.32,0.32]:
-   _box(model,Vector3(0.035,0.7,0.035),Vector3(x,1.86,0.24),Color("#edbf83"),true)
+ _hair_shape(model,hair,"Long" if name=="The Professor":
+  # Adult Karli-Rae's distinctive warm gold glasses chain.
+  for side in [-1.0,1.0]:
+   var chain:=_rounded_limb(model,"GlassesChain",Vector3(side*0.34,1.94,0.17),0.016,0.57,Color("#edbf83"))
+   chain.rotation_degrees.z=side*8.0
  if name=="The Girl Genius":
-  _box(model,Vector3(0.12,0.57,0.11),Vector3(-0.23,2.18,0.20),Color("#f5dc9d"))
+  _rounded_limb(model,"BlondeStreak",Vector3(-0.27,2.29,0.13),0.055,0.34,Color("#f5dc9d"))
  if name=="The Red Raider":
-  _text(model,"TT",Vector3(0,1.34,0.25),34,0.004,WHITE)
+  _ellipsoid(model,"RedRaiderPin",Vector3(0,1.48,0.31),Vector3(0.12,0.13,0.02),WHITE)
  if name=="The Raven":
-  _text(model,"RAVEN",Vector3(0,1.34,0.25),30,0.003,ORANGE)
+  _ellipsoid(model,"RavenLapelPin",Vector3(0.27,1.66,0.32),Vector3(0.065,0.12,0.025),ORANGE)
  return model
 
 func _featured_contestant(index: int) -> Node3D:
@@ -404,11 +478,7 @@ func _featured_contestant(index: int) -> Node3D:
  var has_glasses: bool=str(look.get("glasses","No"))=="Yes"
  var has_braces: bool=str(look.get("braces","No"))=="Yes"
  var model:=_avatar(studio,coat,complexion,has_glasses,has_braces)
- if str(look.get("hairStyle","Short"))!="Bald":
-  _box(model,Vector3(0.57,0.17,0.41),Vector3(0,2.51,0),hair)
-  if str(look.get("hairStyle","Short"))=="Long":
-   for x in [-0.23,0.23]:
-    _box(model,Vector3(0.18,0.46,0.36),Vector3(x,2.19,-0.05),hair)
+ _hair_shape(model,hair,str(look.get("hairStyle","Short")))
  model.scale.y=clampf(float(look.get("height_inches",66))/66.0,0.84,1.18)
  return model
 
@@ -605,9 +675,11 @@ func _rebuild_studio() -> void:
  else:
   _build_btw_stage()
  # Arianna Dawson holds the host side of the stage.
- host_avatar=_avatar(studio,Color("#25212b"),SKIN,false,false)
+ host_avatar=_avatar(studio,Color("#25212b"),SKIN,true,true)
+ host_avatar.name="AriannaDawson"
  host_avatar.position=Vector3(-9.8,0,-3.4)
- _box(host_avatar,Vector3(0.58,0.23,0.44),Vector3(0,2.50,0),Color("#b76542"))
+ _hair_shape(host_avatar,Color("#bd543c"),"Long")
+ _ellipsoid(host_avatar,"HostRedScarf",Vector3(0,1.58,0.32),Vector3(0.12,0.27,0.04),RED)
  _text(studio,"ARIANNA DAWSON",Vector3(-9.8,3.0,-3.3),42,0.004,WHITE)
  hunter_avatar = _featured_hunter("The Professor")
  hunter_avatar.position=entrance_waypoints[0] if mode=="hunt" else Vector3(7.7,0,-6.8)
@@ -1537,12 +1609,12 @@ func _hunter_sits_and_speaks() -> void:
  if current_hunter=="The Professor":
   message+="  (Karli-Rae adjusts her reading glasses.)"
   # A small arm/hand gesture points to her frames during the line.
-  if hunter_avatar.get_child_count()>3:
-   var arm: Node3D=hunter_avatar.get_child(3) as Node3D
-   if arm != null:
-    var glasses_gesture:=create_tween()
-    glasses_gesture.tween_property(arm,"position:y",1.85,0.3)
-    glasses_gesture.tween_property(arm,"position:y",1.34,0.5)
+  var arm:Node3D=hunter_avatar.get_node_or_null("RightArm")
+  if arm!=null:
+   var original_angle:float=arm.rotation_degrees.z
+   var glasses_gesture:=create_tween()
+   glasses_gesture.tween_property(arm,"rotation_degrees:z",-48.0,0.28)
+   glasses_gesture.tween_property(arm,"rotation_degrees:z",original_angle,0.46)
  elif current_hunter=="The Girl Genius":
   message+="  (Jenny Kay smiles, braces visible.)"
  _show_dialogue(current_hunter,[str(LINES.get(current_hunter,"Ready to play?")),"Let's see whether you can outrun the pack."])
