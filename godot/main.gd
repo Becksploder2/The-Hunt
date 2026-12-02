@@ -939,7 +939,7 @@ func _update_btw_stations() -> void:
   var selected:bool=selection_active and i<btw_hunters
   var actor:Node3D=btw_actors[i]
   if is_instance_valid(actor):
-   actor.scale=Vector3.ONE if selected else Vector3(0.94,0.94,0.94)
+   actor.scale=Vector3(0.95,0.76,0.95) if selected else Vector3(0.90,0.72,0.90)
   if i<btw_spotlights.size() and is_instance_valid(btw_spotlights[i]):
    btw_spotlights[i].light_energy=3.3 if selected else 0.12
  if btw_selection_banner!=null and is_instance_valid(btw_selection_banner):
@@ -976,33 +976,62 @@ func _seat(position: Vector3) -> void:
  _box(studio,Vector3(0.13,0.65,0.13),position+Vector3(0,0.27,0),Color("#889099"))
 
 func _build_btw_stage() -> void:
- # Seven real 3D Hunter avatars, each at their own backlit rostrum.
- # The selected number of opponents activates left-to-right during play.
- _box(studio,Vector3(22.2,0.33,5.0),Vector3(0,0.02,-3.4),Color("#231a27"))
- _box(studio,Vector3(22.3,0.13,0.16),Vector3(0,0.2,-0.93),ORANGE,true)
+ # Original Wolfpack Coliseum: raised, seated Hunter gallery facing the solo
+ # contestant. Loosely inspired by multi-opponent quiz staging, not a set copy.
+ var gallery:=Node3D.new()
+ gallery.name="SeatedHunterGallery"
+ studio.add_child(gallery)
+ var stage_black:=Color("#201923")
+ var metal:=Color("#4e4254")
+ var amber:=Color("#ffb94e")
+ # Continuous raised deck and elegant multi-faceted rear balustrade.
+ _box(gallery,Vector3(23.5,1.15,5.6),Vector3(0,0.40,-3.85),stage_black)
+ _box(gallery,Vector3(23.7,0.15,0.22),Vector3(0,1.03,-1.00),amber,true)
+ for side in [-1.0,1.0]:
+  _box(gallery,Vector3(0.20,1.3,5.7),Vector3(side*11.80,1.0,-3.85),metal)
+  _box(gallery,Vector3(0.15,0.15,5.7),Vector3(side*11.76,1.72,-3.85),RED,true)
  for i in range(7):
-  var x:float=(float(i)-3.0)*2.75
-  var z:float=-3.35+absf(float(i)-3.0)*0.25
-  _box(studio,Vector3(2.45,1.22,1.45),Vector3(x,0.67,z),DARK)
-  _box(studio,Vector3(2.55,0.14,1.55),Vector3(x,1.35,z),Color("#3b3046"),true)
-  _box(studio,Vector3(2.25,0.7,0.13),Vector3(x,0.68,z+0.8),Color("#271c29"))
+  var x:float=(float(i)-3.0)*2.77
+  # Shallow sweeping arc—not a C-shaped gantry.
+  var z:float=-3.75+absf(float(i)-3.0)*0.23
+  var station:=Node3D.new()
+  station.name="HunterStation_%d"%i
+  gallery.add_child(station)
+  station.position=Vector3(x,0,z)
+  # Upholstered chair sits behind the desk. Arms, back and base visible.
+  _box(station,Vector3(1.15,0.18,0.93),Vector3(0,1.65,-0.52),Color("#352a3f"))
+  _box(station,Vector3(1.18,1.22,0.18),Vector3(0,2.12,-1.00),Color("#392536"))
+  for side in [-1.0,1.0]:
+   _box(station,Vector3(0.13,0.32,0.80),Vector3(side*0.61,1.85,-0.5),metal)
+  _box(station,Vector3(0.20,0.80,0.22),Vector3(0,1.19,-0.52),metal)
+  # Individual desk fascias, angled trim and illuminated answering pads.
+  _box(station,Vector3(2.50,1.33,1.23),Vector3(0,1.54,0.43),stage_black)
+  _box(station,Vector3(2.60,0.13,1.35),Vector3(0,2.27,0.40),metal)
+  _box(station,Vector3(2.48,0.10,0.13),Vector3(0,2.22,1.09),amber,true)
+  _box(station,Vector3(2.34,0.68,0.12),Vector3(0,1.46,1.10),Color("#3b263d"))
+  _box(station,Vector3(0.62,0.06,0.38),Vector3(0,2.36,0.33),RED,true)
   var podium_hunter:String=btw_lineup[i] if btw_lineup.size()==HUNTERS.size() else HUNTERS[i]
-  _text(studio,podium_hunter.to_upper(),Vector3(x,0.78,z+0.92),30,0.004,WHITE)
+  _text(station,podium_hunter.to_upper(),Vector3(0,1.43,1.19),27,0.0038,WHITE)
+  # Seated body proportions: hide the legs behind a lower-desk fascia,
+  # keeping fully sculpted heads, glasses, faces and upper body visible.
   var hunter:Node3D=_featured_hunter(podium_hunter)
-  hunter.position=Vector3(x,1.39,z)
-  hunter.rotation.y=0.0
+  hunter.position=Vector3(x,1.18,z-0.52)
+  hunter.scale=Vector3(0.95,0.76,0.95)
   hunter.name="BTW_Hunter_%d"%i
+  for part in hunter.get_children():
+   if part.name=="Leg" or part.name=="Shoe":
+    part.visible=false
   btw_actors.append(hunter)
   var spot:=OmniLight3D.new()
-  spot.position=Vector3(x,4.2,z+0.5)
-  spot.light_color=RED if i%2==0 else ORANGE
-  spot.light_energy=0.1
-  spot.omni_range=4.0
+  spot.position=Vector3(x,4.5,z+0.10)
+  spot.light_color=RED if i%2==0 else amber
+  spot.light_energy=0.12
+  spot.omni_range=4.2
   studio.add_child(spot)
   btw_spotlights.append(spot)
- # Opposing player station and two independently updating LED clocks.
- _box(studio,Vector3(5.2,0.95,2.15),Vector3(0,0.58,4.15),BLUE)
- _box(studio,Vector3(5.35,0.14,2.23),Vector3(0,1.12,4.15),ORANGE,true)
+ # Contestant remains standing at the opposing platform.
+ _box(studio,Vector3(5.3,0.95,2.15),Vector3(0,0.58,4.15),BLUE)
+ _box(studio,Vector3(5.45,0.14,2.23),Vector3(0,1.12,4.15),ORANGE,true)
  btw_player_actor=_featured_contestant(0)
  btw_player_actor.position=Vector3(0,1.24,4.4)
  btw_player_actor.visible=true
