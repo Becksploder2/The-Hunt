@@ -708,7 +708,7 @@ func _update_btw_stations() -> void:
   if i<btw_spotlights.size() and is_instance_valid(btw_spotlights[i]):
    btw_spotlights[i].light_energy=3.3 if selected else 0.12
  if btw_selection_banner!=null and is_instance_valid(btw_selection_banner):
-  btw_selection_banner.text=("FACE %d HUNTERS"%btw_hunters) if selection_active else "BEAT THE WOLFPACK"
+  btw_selection_banner.text=("FACE %d HUNTERS"%btw_hunters) if selection_active else "BEAT THE HUNTERS"
 
 func _set_studio_camera(shot: String) -> void:
  if camera==null:
@@ -773,7 +773,7 @@ func _build_btw_stage() -> void:
  table_prize=_text(studio,"PRIZE $0",Vector3(0,0.75,5.31),59,0.006,WHITE)
  _box(studio,Vector3(12.2,2.1,0.3),Vector3(0,4.8,-8.05),DARK)
  _box(studio,Vector3(12.3,0.1,0.36),Vector3(0,5.88,-8.05),RED,true)
- btw_selection_banner=_text(studio,"BEAT THE WOLFPACK",Vector3(0,5.22,-7.79),62,0.006,WHITE)
+ btw_selection_banner=_text(studio,"BEAT THE HUNTERS",Vector3(0,5.22,-7.79),62,0.006,WHITE)
  prize_label=_text(studio,"PRIZE $0",Vector3(0,4.30,-7.77),56,0.0057,WHITE)
  _box(studio,Vector3(5.0,1.25,0.24),Vector3(-6.0,2.15,4.9),DARK)
  _box(studio,Vector3(5.0,1.25,0.24),Vector3(6.0,2.15,4.9),DARK)
@@ -1082,7 +1082,7 @@ func _main_menu() -> void:
  _heading("WOLFPACK STUDIOS — THE HUNT")
  _label("Separate original studio sets · Native Godot 4")
  _button("PLAY THE HUNT",func() -> void: _start_show("hunt"))
- _button("BEAT THE WOLFPACK",func() -> void: _start_show("btw"))
+ _button("BEAT THE HUNTERS",func() -> void: _start_show("btw"))
  _button("IMPORT HUNTER ENTRANCE MUSIC",_show_importer)
  _button("EDIT CONTESTANTS",_edit_contestants)
  _button("QUIT",func() -> void: get_tree().quit())
@@ -1218,7 +1218,7 @@ func _builder_intro() -> void:
  right_answers=0
  answer_number=0
  time_remaining=60.0 if mode=="hunt" else 0.0
- message=("CONTESTANT %d: 60 seconds. $10,000 per correct answer. Pass whenever you need to." % [contestant_index+1]) if mode=="hunt" else "Beat the Wolfpack: five Cash Builder questions. One wrong answer ends the round."
+ message=("CONTESTANT %d: 60 seconds. $10,000 per correct answer. Pass whenever you need to." % [contestant_index+1]) if mode=="hunt" else "Beat the Hunters: five Cash Builder questions. One wrong answer ends the round."
  _clear_ui()
  _heading("CASH BUILDER — "+(SLOGANS.builder if mode=="hunt" else SLOGANS.btw))
  _scoreboard()
@@ -1230,7 +1230,7 @@ func _builder_intro() -> void:
    countdown.start()
  )
  _button("MAIN MENU",_main_menu)
- _show_dialogue("Arianna Dawson",["Welcome to The Hunt!" if mode=="hunt" else "Welcome to Beat the Wolfpack!","Let's build that prize fund.","Press START CASH BUILDER when you're ready."])
+ _show_dialogue("Arianna Dawson",["Welcome to The Hunt!" if mode=="hunt" else "Welcome to Beat the Hunters!","Let's build that prize fund.","Press START CASH BUILDER when you're ready."])
 
 func _question() -> Array:
  var q: Array=QUESTIONS[question_index%QUESTIONS.size()]
